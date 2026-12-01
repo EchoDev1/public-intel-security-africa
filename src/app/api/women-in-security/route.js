@@ -32,7 +32,20 @@ export async function POST(request) {
     const body = await request.json();
     const { profiles } = body;
 
-    if (profiles) {
+    if (body.action === 'purge_dummy') {
+      await saveContent('women_in_security', [], { name: 'Women in Security Profiles' });
+      try {
+        revalidatePath('/women-in-security');
+        revalidatePath('/admin');
+      } catch (_) {}
+      return NextResponse.json({
+        success: true,
+        message: 'All dummy Women in Security profiles deleted permanently.',
+        profiles: []
+      }, { headers: NO_CACHE_HEADERS });
+    }
+
+    if (Array.isArray(profiles)) {
       await saveContent('women_in_security', profiles, { name: 'Women in Security Profiles' });
     }
 

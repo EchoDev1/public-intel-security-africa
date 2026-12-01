@@ -108,7 +108,7 @@ export async function sendVerificationEmail({ to, fullName, code }) {
         <!-- Footer -->
         <div style="border-top: 1px solid #1e293b; background-color: #0b1120; padding: 20px 32px; font-size: 11px; color: #64748b; line-height: 1.6;">
           <p style="margin: 0;">&copy; ${new Date().getFullYear()} Public Intel Security Africa. A Production of Plugins Media Limited.</p>
-          <p style="margin: 4px 0 0;">Confidential Intelligence Tippline: <a href="mailto:tipline@publicintel.africa" style="color: #d97706; text-decoration: none;">tipline@publicintel.africa</a></p>
+          <p style="margin: 4px 0 0;">Confidential Intelligence Tippline: <a href="mailto:Info@publicintelsecurity.africa" style="color: #d97706; text-decoration: none;">Info@publicintelsecurity.africa</a></p>
         </div>
 
       </div>
@@ -248,7 +248,7 @@ export async function sendLoginAlertEmail({ to, fullName, timestamp, userAgent, 
           </div>
 
           <div style="margin-top: 24px; padding: 14px 18px; background-color: rgba(239, 68, 68, 0.1); border-left: 3px solid #ef4444; border-radius: 6px; font-size: 12px; color: #fca5a5; line-height: 1.5;">
-            <strong>Was this you?</strong> If yes, no action is required. If you did NOT initiate this sign-in, please secure your account immediately or notify our newsroom security desk at <a href="mailto:tipline@publicintel.africa" style="color: #ffffff; text-decoration: underline;">tipline@publicintel.africa</a>.
+            <strong>Was this you?</strong> If yes, no action is required. If you did NOT initiate this sign-in, please secure your account immediately or notify our newsroom security desk at <a href="mailto:Info@publicintelsecurity.africa" style="color: #ffffff; text-decoration: underline;">Info@publicintelsecurity.africa</a>.
           </div>
         </div>
 

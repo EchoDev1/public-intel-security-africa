@@ -18,17 +18,41 @@ import {
   ExternalLink, 
   Trash2, 
   X,
-  Compass
+  Compass,
+  FileText,
+  PlusCircle,
+  Camera
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { ARTICLES } from '@/lib/data/articles';
+import { CATEGORIES } from '@/lib/data/categories';
 import { useAuth } from '@/context/AuthContext';
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { user, isLoggedIn, signOut, openAuthModal } = useAuth();
+  const { user, isLoggedIn, signOut, openAuthModal, updateUserProfile, refreshUserProfile } = useAuth();
   const [activeTab, setActiveTab] = useState('profile');
   const [isEditing, setIsEditing] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('');
+
+  // Journalist Newsroom state
+  const [myArticles, setMyArticles] = useState([]);
+  const [loadingArticles, setLoadingArticles] = useState(false);
+  const [editingJournalistArticle, setEditingJournalistArticle] = useState(null);
+  const [journalistForm, setJournalistForm] = useState({
+    title: '',
+    subtitle: '',
+    categorySlug: CATEGORIES[0]?.slug || 'national-security',
+    excerpt: '',
+    content: '',
+    coverImage: '',
+    videoUrl: '',
+    audioUrl: '',
+    externalLink: '',
+    region: 'West Africa',
+    country: 'Nigeria'
+  });
+  const [newsroomFeedback, setNewsroomFeedback] = useState({ type: '', text: '' });
 
   // If Lady Dakore or any Admin visits /dashboard, take her straight to /admin
   useEffect(() => {
@@ -37,6 +61,13 @@ export default function DashboardPage() {
     }
   }, [user, router]);
 
+  useEffect(() => {
+    if (user?.email) {
+      refreshUserProfile?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.email]);
+
   // User Profile State initialized with auth context
   const [profile, setProfile] = useState({
     displayName: user?.displayName || user?.fullName || 'Reader Member',
@@ -44,18 +75,21 @@ export default function DashboardPage() {
     role: user?.role || 'reader',
     joinedDate: user?.joinedDate || 'Recently Joined',
     bio: user?.bio || 'No bio added yet.',
+    avatar: user?.avatar || ''
   });
 
   useEffect(() => {
     if (user?.email) {
       let bio = user.bio || 'No bio added yet.';
       let displayName = user.displayName || user.fullName || 'Reader Member';
+      let avatar = user.avatar || '';
       try {
         const storedProfile = localStorage.getItem(`pi_profile_${user.email.toLowerCase()}`);
         if (storedProfile) {
           const parsed = JSON.parse(storedProfile);
           bio = parsed.bio || bio;
           displayName = parsed.displayName || displayName;
+          avatar = avatar || parsed.avatar || '';
         }
       } catch (_) {}
 
@@ -65,9 +99,55 @@ export default function DashboardPage() {
         role: user.role || 'reader',
         joinedDate: user.joinedDate || 'Recently Joined',
         bio,
+        avatar
       });
     }
   }, [user]);
+
+  const fetchMyArticles = async () => {
+    if (!user?.email) return;
+    setLoadingArticles(true);
+    try {
+      const res = await fetch('/api/articles');
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.articles)) {
+        const cleanEmail = user.email.toLowerCase();
+        const mine = data.articles.filter(
+          (a) => (a.authorEmail || a.author?.email || '').toLowerCase() === cleanEmail
+        );
+        setMyArticles(mine);
+      }
+    } catch (_) {}
+    setLoadingArticles(false);
+  };
+
+  useEffect(() => {
+    if (user?.role === 'journalist' && user?.email) {
+      fetchMyArticles();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.role, user?.email]);
+
+  const handleFileUpload = async (file, onSuccess, fallbackAsDataUrl = false) => {
+    if (!file) return;
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/api/upload', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (data?.success && data?.url) {
+        onSuccess(data.url);
+        return;
+      }
+    } catch (_) {}
+    if (fallbackAsDataUrl) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        if (ev.target?.result) onSuccess(ev.target.result);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   // Clean, per-user Saved Articles (starts empty with no dummy articles)
   const [savedArticles, setSavedArticles] = useState([]);
@@ -145,13 +225,129 @@ export default function DashboardPage() {
     });
   };
 
-  const handleSaveDetails = (e) => {
+  const handleSaveDetails = async (e) => {
     e.preventDefault();
     setIsEditing(false);
     if (user?.email) {
       try {
         localStorage.setItem(`pi_profile_${user.email.toLowerCase()}`, JSON.stringify(profile));
       } catch (_) {}
+      await updateUserProfile?.({
+        displayName: profile.displayName,
+        fullName: profile.displayName,
+        bio: profile.bio,
+        avatar: profile.avatar || ''
+      });
+      setStatusMessage('Profile updated successfully.');
+      setTimeout(() => setStatusMessage(''), 3500);
+    }
+  };
+
+  const handleJournalistSubmit = async (e) => {
+    e.preventDefault();
+    setNewsroomFeedback({ type: '', text: '' });
+    if (!journalistForm.title.trim() || !journalistForm.excerpt.trim()) {
+      setNewsroomFeedback({ type: 'error', text: 'Headline and executive brief are required.' });
+      return;
+    }
+
+    const chosenCat = CATEGORIES.find((c) => c.slug === journalistForm.categorySlug) || {
+      name: 'National Security',
+      slug: 'national-security'
+    };
+    const isEdit = Boolean(editingJournalistArticle);
+    const slug = isEdit
+      ? editingJournalistArticle.slug
+      : journalistForm.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || `story-${Date.now()}`;
+
+    const payload = {
+      id: isEdit ? editingJournalistArticle.id : `art-${Date.now()}`,
+      slug,
+      title: journalistForm.title.trim(),
+      subtitle: journalistForm.subtitle.trim(),
+      excerpt: journalistForm.excerpt.trim(),
+      content: (journalistForm.content || journalistForm.excerpt).trim(),
+      categorySlug: chosenCat.slug,
+      categoryName: chosenCat.name,
+      authorEmail: user.email.toLowerCase(),
+      actorEmail: user.email.toLowerCase(),
+      isEdit,
+      author: {
+        name: profile.displayName || user.fullName || user.email,
+        role: 'Verified Journalist',
+        avatar: profile.avatar || user.avatar || '',
+        email: user.email.toLowerCase()
+      },
+      coverImage: journalistForm.coverImage || 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80',
+      coverCaption: 'Public Intel Security Africa Verified Dispatch.',
+      videoUrl: journalistForm.videoUrl || '',
+      audioUrl: journalistForm.audioUrl || '',
+      externalLink: journalistForm.externalLink || '',
+      region: journalistForm.region || 'West Africa',
+      country: journalistForm.country || 'Nigeria',
+      readTime: `${Math.max(3, Math.ceil(((journalistForm.content || journalistForm.excerpt).split(' ').length) / 180))} min read`,
+      publishedAt: isEdit ? editingJournalistArticle.publishedAt : new Date().toISOString(),
+      isFeatured: true,
+      isRealUpload: true,
+      views: isEdit ? (editingJournalistArticle.views || 1) : 1,
+      keyTakeaways: [journalistForm.excerpt.trim()]
+    };
+
+    try {
+      const res = await fetch('/api/articles', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data?.error || 'Failed to publish news.';
+        setNewsroomFeedback({ type: 'error', text: msg });
+        if (res.status === 409 || data?.duplicate) {
+          window.alert(msg);
+        }
+        return;
+      }
+      setNewsroomFeedback({
+        type: 'success',
+        text: isEdit ? 'Your news article was updated successfully.' : 'Verified news published live!'
+      });
+      setEditingJournalistArticle(null);
+      setJournalistForm({
+        title: '',
+        subtitle: '',
+        categorySlug: CATEGORIES[0]?.slug || 'national-security',
+        excerpt: '',
+        content: '',
+        coverImage: '',
+        videoUrl: '',
+        audioUrl: '',
+        externalLink: '',
+        region: 'West Africa',
+        country: 'Nigeria'
+      });
+      fetchMyArticles();
+    } catch (err) {
+      setNewsroomFeedback({ type: 'error', text: err?.message || 'Network error saving article.' });
+    }
+  };
+
+  const handleDeleteMyArticle = async (art) => {
+    if (!window.confirm(`Delete your article "${art.title}"?`)) return;
+    try {
+      const res = await fetch(
+        `/api/articles?id=${encodeURIComponent(art.id)}&slug=${encodeURIComponent(art.slug)}&actorEmail=${encodeURIComponent(user.email)}`,
+        { method: 'DELETE' }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setNewsroomFeedback({ type: 'error', text: data?.error || 'Failed to delete article.' });
+        return;
+      }
+      setNewsroomFeedback({ type: 'success', text: `Deleted "${art.title}".` });
+      fetchMyArticles();
+    } catch (err) {
+      setNewsroomFeedback({ type: 'error', text: err?.message || 'Network error deleting article.' });
     }
   };
 
@@ -207,6 +403,25 @@ export default function DashboardPage() {
               <User className="w-4 h-4 text-amber-600 dark:text-amber-400" />
               <span>My Profile</span>
             </button>
+
+            {user?.role === 'journalist' && (
+              <button
+                onClick={() => setActiveTab('journalist')}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors text-left ${
+                  activeTab === 'journalist'
+                    ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 font-bold border border-amber-500/20'
+                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <FileText className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  <span>Journalist Newsroom</span>
+                </div>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400">
+                  {myArticles.length}
+                </span>
+              </button>
+            )}
 
             <button
               onClick={() => setActiveTab('saved')}
@@ -272,12 +487,22 @@ export default function DashboardPage() {
             {activeTab === 'profile' && (
               <div className="space-y-6">
                 
-                {/* Welcome Card with Avatar "h" */}
-                <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-xs flex items-center gap-4 sm:gap-6 transition-colors">
-                  {/* Dynamic Reader Initial Avatar */}
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-amber-500 to-amber-700 text-white flex items-center justify-center font-bold text-3xl sm:text-4xl shadow-md border-2 border-white dark:border-slate-800 shrink-0 uppercase">
-                    {profile.displayName?.charAt(0) || user?.avatarInitial || 'U'}
+                {/* Welcome Card with Profile Photo or Initial Avatar */}
+                {statusMessage && (
+                  <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                    {statusMessage}
                   </div>
+                )}
+                <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-xs flex items-center gap-4 sm:gap-6 transition-colors">
+                  {profile.avatar ? (
+                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden shadow-md border-2 border-amber-500 shrink-0 bg-slate-900">
+                      <img src={profile.avatar} alt={profile.displayName} className="w-full h-full object-cover" />
+                    </div>
+                  ) : (
+                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-amber-500 to-amber-700 text-white flex items-center justify-center font-bold text-3xl sm:text-4xl shadow-md border-2 border-white dark:border-slate-800 shrink-0 uppercase">
+                      {profile.displayName?.charAt(0) || user?.avatarInitial || 'U'}
+                    </div>
+                  )}
 
                   <div className="space-y-1 min-w-0">
                     <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-serif leading-snug">
@@ -406,6 +631,230 @@ export default function DashboardPage() {
 
                 </div>
 
+              </div>
+            )}
+
+            {/* 2. JOURNALIST NEWSROOM TAB (Verified Journalists Only - Own Articles Only) */}
+            {activeTab === 'journalist' && user?.role === 'journalist' && (
+              <div className="space-y-6">
+                <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <div>
+                      <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                        <PlusCircle className="w-5 h-5 text-amber-600" />
+                        <span>{editingJournalistArticle ? 'Edit Your Verified News Article' : 'Publish Verified News Article'}</span>
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Verified Journalist Desk: you can publish verified news and edit/delete only your own articles.
+                      </p>
+                    </div>
+                    {editingJournalistArticle && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingJournalistArticle(null);
+                          setJournalistForm({
+                            title: '', subtitle: '', categorySlug: CATEGORIES[0]?.slug || 'national-security',
+                            excerpt: '', content: '', coverImage: '', videoUrl: '', audioUrl: '', externalLink: '',
+                            region: 'West Africa', country: 'Nigeria'
+                          });
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold"
+                      >
+                        Cancel Edit
+                      </button>
+                    )}
+                  </div>
+
+                  {newsroomFeedback.text && (
+                    <div className={`p-3 rounded-xl text-xs font-bold ${
+                      newsroomFeedback.type === 'error'
+                        ? 'bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300'
+                        : 'bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                    }`}>
+                      {newsroomFeedback.text}
+                    </div>
+                  )}
+
+                  <form onSubmit={handleJournalistSubmit} className="space-y-4 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1">
+                        <label className="font-bold uppercase text-slate-600 dark:text-slate-300">Headline *</label>
+                        <input
+                          type="text"
+                          required
+                          value={journalistForm.title}
+                          onChange={(e) => setJournalistForm(prev => ({ ...prev, title: e.target.value }))}
+                          placeholder="Enter news headline..."
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="font-bold uppercase text-slate-600 dark:text-slate-300">Category *</label>
+                        <select
+                          value={journalistForm.categorySlug}
+                          onChange={(e) => setJournalistForm(prev => ({ ...prev, categorySlug: e.target.value }))}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                        >
+                          {CATEGORIES.map((cat) => (
+                            <option key={cat.slug} value={cat.slug}>{cat.name}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="font-bold uppercase text-slate-600 dark:text-slate-300">Executive Brief / Excerpt *</label>
+                      <textarea
+                        required
+                        rows={2}
+                        value={journalistForm.excerpt}
+                        onChange={(e) => setJournalistForm(prev => ({ ...prev, excerpt: e.target.value }))}
+                        placeholder="Short summary of the verified dispatch..."
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="font-bold uppercase text-slate-600 dark:text-slate-300">Full Story Content</label>
+                      <textarea
+                        rows={5}
+                        value={journalistForm.content}
+                        onChange={(e) => setJournalistForm(prev => ({ ...prev, content: e.target.value }))}
+                        placeholder="Write the full investigative report..."
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1">
+                        <label className="font-bold uppercase text-slate-600 dark:text-slate-300">Cover Photo URL or Upload</label>
+                        <input
+                          type="text"
+                          value={journalistForm.coverImage}
+                          onChange={(e) => setJournalistForm(prev => ({ ...prev, coverImage: e.target.value }))}
+                          placeholder="https://... or upload below"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                        />
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => handleFileUpload(e.target.files?.[0], (url) => setJournalistForm(prev => ({ ...prev, coverImage: url })), true)}
+                          className="block w-full text-[11px] text-slate-500 pt-1"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="font-bold uppercase text-slate-600 dark:text-slate-300">Reference / External Link</label>
+                        <input
+                          type="text"
+                          value={journalistForm.externalLink}
+                          onChange={(e) => setJournalistForm(prev => ({ ...prev, externalLink: e.target.value }))}
+                          placeholder="https://source-link..."
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="font-bold uppercase text-slate-600 dark:text-slate-300">Video URL or Upload</label>
+                        <input
+                          type="text"
+                          value={journalistForm.videoUrl}
+                          onChange={(e) => setJournalistForm(prev => ({ ...prev, videoUrl: e.target.value }))}
+                          placeholder="YouTube, Vimeo, MP4, or upload below"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                        />
+                        <input
+                          type="file"
+                          accept="video/*"
+                          onChange={(e) => handleFileUpload(e.target.files?.[0], (url) => setJournalistForm(prev => ({ ...prev, videoUrl: url })))}
+                          className="block w-full text-[11px] text-slate-500 pt-1"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="font-bold uppercase text-slate-600 dark:text-slate-300">Audio URL or Upload</label>
+                        <input
+                          type="text"
+                          value={journalistForm.audioUrl}
+                          onChange={(e) => setJournalistForm(prev => ({ ...prev, audioUrl: e.target.value }))}
+                          placeholder="MP3/audio URL or upload below"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                        />
+                        <input
+                          type="file"
+                          accept="audio/*"
+                          onChange={(e) => handleFileUpload(e.target.files?.[0], (url) => setJournalistForm(prev => ({ ...prev, audioUrl: url })))}
+                          className="block w-full text-[11px] text-slate-500 pt-1"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="px-5 py-2.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-bold uppercase tracking-wider"
+                    >
+                      {editingJournalistArticle ? 'Update My News Article' : 'Publish Verified News'}
+                    </button>
+                  </form>
+                </div>
+
+                <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+                  <h4 className="text-base font-bold text-slate-900 dark:text-white">
+                    My Published News Articles ({myArticles.length})
+                  </h4>
+                  {loadingArticles ? (
+                    <p className="text-xs text-slate-500">Loading your articles...</p>
+                  ) : myArticles.length === 0 ? (
+                    <p className="text-xs text-slate-500">You have not published any news articles yet.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {myArticles.map((art) => (
+                        <div key={art.id} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="min-w-0 space-y-1">
+                            <span className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400">
+                              {art.categoryName} • {new Date(art.publishedAt).toLocaleDateString()}
+                            </span>
+                            <Link href={`/article/${art.slug}`} className="block font-bold text-sm text-slate-900 dark:text-white hover:underline truncate">
+                              {art.title}
+                            </Link>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingJournalistArticle(art);
+                                setJournalistForm({
+                                  title: art.title || '',
+                                  subtitle: art.subtitle || '',
+                                  categorySlug: art.categorySlug || 'national-security',
+                                  excerpt: art.excerpt || '',
+                                  content: art.content || '',
+                                  coverImage: art.coverImage || '',
+                                  videoUrl: art.videoUrl || '',
+                                  audioUrl: art.audioUrl || '',
+                                  externalLink: art.externalLink || '',
+                                  region: art.region || 'West Africa',
+                                  country: art.country || 'Nigeria'
+                                });
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-xs font-bold"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteMyArticle(art)}
+                              className="px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-xs font-bold"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
@@ -602,6 +1051,35 @@ export default function DashboardPage() {
             </div>
 
             <form onSubmit={handleSaveDetails} className="space-y-4">
+              <div className="flex items-center gap-4">
+                {profile.avatar ? (
+                  <img src={profile.avatar} alt={profile.displayName} className="w-14 h-14 rounded-full object-cover border border-amber-500" />
+                ) : (
+                  <div className="w-14 h-14 rounded-full bg-amber-600 text-white flex items-center justify-center font-bold text-xl uppercase">
+                    {profile.displayName?.charAt(0) || 'U'}
+                  </div>
+                )}
+                <div className="space-y-1 flex-1">
+                  <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <Camera className="w-3.5 h-3.5 text-amber-600" />
+                    <span>Profile Photo</span>
+                  </label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => handleFileUpload(e.target.files?.[0], (url) => setProfile(prev => ({ ...prev, avatar: url })), true)}
+                    className="block w-full text-xs text-slate-500"
+                  />
+                  <input
+                    type="text"
+                    value={profile.avatar || ''}
+                    onChange={(e) => setProfile(prev => ({ ...prev, avatar: e.target.value }))}
+                    placeholder="Or paste photo URL..."
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                  />
+                </div>
+              </div>
+
               <div className="space-y-1.5">
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                   Display Name

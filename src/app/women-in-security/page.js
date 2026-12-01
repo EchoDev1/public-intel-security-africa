@@ -27,7 +27,7 @@ export default async function WomenInSecurityPage() {
   try {
     dynamicProfiles = await getContent('women_in_security', WOMEN_IN_SECURITY);
   } catch (_) {}
-  const profiles = Array.isArray(dynamicProfiles) && dynamicProfiles.length > 0 ? dynamicProfiles : WOMEN_IN_SECURITY;
+  const profiles = Array.isArray(dynamicProfiles) ? dynamicProfiles : WOMEN_IN_SECURITY;
 
   return (
     <div className="py-12 px-4 max-w-7xl mx-auto space-y-12 bg-white">

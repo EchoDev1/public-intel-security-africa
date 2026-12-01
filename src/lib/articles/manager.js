@@ -1,6 +1,7 @@
 import { createServerSupabaseClient } from '../supabase/server';
 import { isSupabaseConfigured } from '../supabase/client';
 import { SEED_ARTICLES } from '../data/articlesSeed';
+import { getContent, saveContent } from '../contentStore';
 
 function getNodeFs() {
   if (typeof window === 'undefined') {
@@ -60,14 +61,17 @@ function mapSupabaseRow(item) {
     author: {
       name: item.author_name || 'Lady Dakore Ekpendu',
       role: item.author_role || 'Executive Director & Chief Editor',
-      avatar: item.author_avatar || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=200&q=80',
+      avatar: item.author_avatar || '',
+      email: item.author_email || ''
     },
+    authorEmail: item.author_email || item.authorEmail || '',
     coverImage: item.cover_image || DEFAULT_COVER_IMAGE,
     coverCaption: item.cover_caption || 'Public Intel Security Africa field lens.',
     videoUrl: item.video_url || item.videoUrl || '',
     videoCaption: item.video_caption || item.videoCaption || '',
     audioUrl: item.audio_url || item.audioUrl || '',
     audioCaption: item.audio_caption || item.audioCaption || '',
+    externalLink: item.external_link || item.externalLink || '',
     threatLevel: item.threat_level || 'Guarded',
     region: item.region || 'West Africa',
     country: item.country || 'Nigeria',
@@ -176,6 +180,59 @@ export function saveArticlesMeta(meta) {
   }
 }
 
+async function enrichArticles(articles) {
+  if (!Array.isArray(articles) || articles.length === 0) return articles;
+  let extras = {};
+  let profiles = {};
+  try {
+    [extras, profiles] = await Promise.all([
+      getContent('article_extras', {}),
+      getContent('user_profiles', {})
+    ]);
+  } catch (_) {}
+
+  const adminProfile = profiles?.['ekpendudakore@gmail.com'] || null;
+
+  return articles.map((art) => {
+    const ext = extras?.[art.slug] || extras?.[art.id] || null;
+    const merged = ext
+      ? {
+          ...art,
+          videoUrl: art.videoUrl || ext.videoUrl || '',
+          videoCaption: art.videoCaption || ext.videoCaption || '',
+          audioUrl: art.audioUrl || ext.audioUrl || '',
+          audioCaption: art.audioCaption || ext.audioCaption || '',
+          externalLink: art.externalLink || ext.externalLink || '',
+          authorEmail: art.authorEmail || ext.authorEmail || art.author?.email || '',
+          author: {
+            ...(art.author || {}),
+            ...(ext.author || {}),
+            avatar: art.author?.avatar || ext.author?.avatar || ''
+          }
+        }
+      : art;
+
+    const emailKey = (merged.authorEmail || merged.author?.email || '').trim().toLowerCase();
+    const profileByEmail = emailKey ? profiles?.[emailKey] : null;
+    const isDakoreAuthor =
+      emailKey === 'ekpendudakore@gmail.com' ||
+      (merged.author?.name || '').toLowerCase().includes('dakore');
+    const matchedProfile = profileByEmail || (isDakoreAuthor ? adminProfile : null);
+
+    if (matchedProfile) {
+      merged.author = {
+        ...(merged.author || {}),
+        ...(matchedProfile.avatar ? { avatar: matchedProfile.avatar } : {}),
+        ...(isDakoreAuthor && (matchedProfile.fullName || matchedProfile.displayName)
+          ? { name: matchedProfile.fullName || matchedProfile.displayName }
+          : {})
+      };
+    }
+
+    return merged;
+  });
+}
+
 /**
  * Direct synchronous accessor for in-memory real articles
  */
@@ -202,9 +259,11 @@ export async function getRealArticles() {
       );
       if (!error && Array.isArray(data)) {
         // Cloud is authoritative: exactly these rows exist, plus filter out explicitly deleted ids/slugs
-        const cloudArticles = data
-          .map(mapSupabaseRow)
-          .filter(a => !deletedIds.includes(a.id) && !deletedIds.includes(a.slug));
+        const cloudArticles = await enrichArticles(
+          data
+            .map(mapSupabaseRow)
+            .filter(a => !deletedIds.includes(a.id) && !deletedIds.includes(a.slug))
+        );
         
         memoryRealArticles = cloudArticles;
 
@@ -242,7 +301,9 @@ export async function getRealArticles() {
     }
   });
 
-  memoryRealArticles = Array.from(combinedMap.values()).map(a => ({ ...a, isRealUpload: true }));
+  memoryRealArticles = await enrichArticles(
+    Array.from(combinedMap.values()).map(a => ({ ...a, isRealUpload: true }))
+  );
 
   try {
     if (fs && ARTICLES_FILE) {
@@ -279,7 +340,10 @@ export async function getArticleBySlugDirect(slug) {
      a.slug === raw ||
      a.id === raw)
   );
-  if (inMem) return inMem;
+  if (inMem) {
+    const [enriched] = await enrichArticles([inMem]);
+    return enriched;
+  }
 
   // 2. Query Supabase directly
   if (isSupabaseConfigured()) {
@@ -296,8 +360,9 @@ export async function getArticleBySlugDirect(slug) {
       if (!error && Array.isArray(data) && data.length > 0) {
         const mapped = mapSupabaseRow(data[0]);
         if (!deletedIds.includes(mapped.id) && !deletedIds.includes(mapped.slug)) {
-          memoryRealArticles = [mapped, ...memoryRealArticles.filter(a => a.slug !== mapped.slug)];
-          return mapped;
+          const [enriched] = await enrichArticles([mapped]);
+          memoryRealArticles = [enriched, ...memoryRealArticles.filter(a => a.slug !== enriched.slug)];
+          return enriched;
         }
       }
     } catch (_) {}
@@ -379,6 +444,25 @@ export async function saveRealArticle(article) {
     }
   } catch (_) {}
 
+  // 2b. Persist extras (videoUrl, audioUrl, externalLink, authorEmail, author.avatar)
+  // so media/links/avatars are never lost even if Supabase articles table omits optional columns
+  try {
+    const extras = await getContent('article_extras', {});
+    const nextExtras = {
+      ...(extras && typeof extras === 'object' ? extras : {}),
+      [realArticle.slug]: {
+        videoUrl: realArticle.videoUrl || '',
+        videoCaption: realArticle.videoCaption || '',
+        audioUrl: realArticle.audioUrl || '',
+        audioCaption: realArticle.audioCaption || '',
+        externalLink: realArticle.externalLink || '',
+        authorEmail: realArticle.authorEmail || realArticle.author?.email || '',
+        author: realArticle.author || {}
+      }
+    };
+    await saveContent('article_extras', nextExtras, { name: 'Article Media & Author Extras' });
+  } catch (_) {}
+
   // 3. Persist to Supabase with auto-healing fallback
   if (isSupabaseConfigured()) {
     try {
@@ -406,7 +490,7 @@ export async function saveRealArticle(article) {
         category_name: realArticle.categoryName,
         author_name: realArticle.author?.name || 'Lady Dakore Ekpendu',
         author_role: realArticle.author?.role || 'Executive Director & Chief Editor',
-        author_avatar: realArticle.author?.avatar || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=200&q=80',
+        author_avatar: realArticle.author?.avatar || '',
         cover_image: safeCoverImage,
         cover_caption: realArticle.coverCaption || 'Public Intel Security Africa field lens.',
         video_url: realArticle.videoUrl || '',

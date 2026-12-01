@@ -11,7 +11,8 @@ import {
   ArrowLeft, 
   Lock,
   Play,
-  Headphones
+  Headphones,
+  ExternalLink
 } from 'lucide-react';
 import { ARTICLES, getArticleBySlug, getArticleBySlugDirect } from '@/lib/data/articles';
 import { getLiveArticlesCollection } from '@/lib/articles/manager';
@@ -26,6 +27,28 @@ import JsonLd from '@/components/seo/JsonLd';
 import { SITE_CONFIG } from '@/lib/config/site';
 import { getSectionIncomingTitle } from '@/lib/utils/sectionBanners';
 import { parseVideoUrl } from '@/lib/utils/videoEmbed';
+
+function renderContentWithLinks(text) {
+  if (!text || typeof text !== 'string') return null;
+  const urlRegex = /(https?:\/\/[^\s<>"']+)/gi;
+  const parts = text.split(urlRegex);
+  return parts.map((part, idx) => {
+    if (/^https?:\/\//i.test(part)) {
+      return (
+        <a
+          key={idx}
+          href={part}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-amber-700 dark:text-amber-400 underline font-semibold hover:text-amber-800 dark:hover:text-amber-300 break-all"
+        >
+          {part}
+        </a>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
@@ -266,12 +289,22 @@ export default async function ArticlePage({ params }) {
           </div>
         )}
 
-        {/* Metadata & Author Bar with Official Bureau Badge (No dummy photo) */}
+        {/* Metadata & Author Bar with Author Photo or Official Bureau Badge */}
         <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-full bg-slate-900 border-2 border-amber-600/70 flex items-center justify-center text-amber-500 shrink-0 shadow-sm">
-              <Shield className="w-6 h-6 text-amber-500" />
-            </div>
+            {article.author?.avatar ? (
+              <div className="w-12 h-12 rounded-full overflow-hidden bg-slate-900 border-2 border-amber-600/70 shrink-0 shadow-sm">
+                <img
+                  src={article.author.avatar}
+                  alt={article.author?.name || 'Author'}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ) : (
+              <div className="w-12 h-12 rounded-full bg-slate-900 border-2 border-amber-600/70 flex items-center justify-center text-amber-500 shrink-0 shadow-sm">
+                <Shield className="w-6 h-6 text-amber-500" />
+              </div>
+            )}
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">{article.author?.name || 'Public Intel Desk'}</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">{article.author?.role || 'Senior Intelligence Analyst'}</p>
@@ -350,47 +383,108 @@ export default async function ArticlePage({ params }) {
         if (!parsedVideo) return null;
         return (
           <div className="p-4 sm:p-6 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
-            <div className="flex items-center justify-between text-xs text-white">
+            <div className="flex items-center justify-between gap-2 text-xs text-white">
               <span className="flex items-center gap-2 font-bold uppercase tracking-wider text-amber-400">
                 <Play className="w-4 h-4 fill-amber-400 text-amber-400" />
                 <span>Field Video Intelligence Dispatch</span>
               </span>
               {article.videoCaption && <span className="text-slate-400 text-xs italic">{article.videoCaption}</span>}
             </div>
-            <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black border border-slate-800 shadow-xl">
-              {parsedVideo.isEmbed ? (
-                <iframe
-                  src={parsedVideo.src}
-                  title="Video Intelligence Dispatch"
-                  className="w-full h-full border-0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  allowFullScreen
-                />
-              ) : (
-                <video controls src={parsedVideo.src} className="w-full h-full object-contain bg-black">
-                  Your browser does not support the video tag.
-                </video>
-              )}
-            </div>
+            {parsedVideo.isExternalLink ? (
+              <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="text-xs text-slate-300 truncate">
+                  External Video Link: <span className="text-amber-400 font-mono">{parsedVideo.src}</span>
+                </div>
+                <a
+                  href={parsedVideo.src}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs uppercase tracking-wider shrink-0"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  <span>Watch Video Dispatch</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black border border-slate-800 shadow-xl">
+                  {parsedVideo.isEmbed ? (
+                    <iframe
+                      src={parsedVideo.src}
+                      title="Video Intelligence Dispatch"
+                      className="w-full h-full border-0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                    />
+                  ) : (
+                    <video controls playsInline preload="metadata" src={parsedVideo.src} className="w-full h-full object-contain bg-black">
+                      Your browser does not support the video tag.
+                    </video>
+                  )}
+                </div>
+                {!parsedVideo.isEmbed && (
+                  <div className="flex justify-end">
+                    <a
+                      href={parsedVideo.src}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-400 hover:text-amber-300"
+                    >
+                      <span>Open Video in New Tab</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         );
       })()}
 
       {/* Audio Briefing Player (if audio is provided) */}
-      {article.audioUrl && (
-        <div className="p-4 sm:p-5 rounded-2xl bg-slate-950 border border-amber-500/40 space-y-2">
-          <div className="flex items-center justify-between text-xs text-white">
-            <span className="flex items-center gap-2 font-bold uppercase tracking-wider text-amber-400">
-              <Headphones className="w-4 h-4 text-amber-400" />
-              <span>Official Audio Briefing & Intercept</span>
-            </span>
-            <span className="text-[10px] font-mono text-slate-400">AUTHENTICATED DISPATCH</span>
+      {article.audioUrl && (() => {
+        const rawAudio = String(article.audioUrl).trim();
+        const normalizedAudio = /^(https?:\/\/|data:|blob:|\/)/i.test(rawAudio) ? rawAudio : `https://${rawAudio}`;
+        const isDirectAudio =
+          /\.(mp3|wav|ogg|m4a|aac|flac|webm)(\?.*)?$/i.test(normalizedAudio) ||
+          normalizedAudio.startsWith('data:audio/') ||
+          normalizedAudio.startsWith('blob:') ||
+          normalizedAudio.startsWith('/uploads/') ||
+          normalizedAudio.includes('/storage/v1/object/public/');
+
+        return (
+          <div className="p-4 sm:p-5 rounded-2xl bg-slate-950 border border-amber-500/40 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 text-xs text-white">
+              <span className="flex items-center gap-2 font-bold uppercase tracking-wider text-amber-400">
+                <Headphones className="w-4 h-4 text-amber-400" />
+                <span>{article.audioCaption || 'Official Audio Briefing & Intercept'}</span>
+              </span>
+              <span className="text-[10px] font-mono text-slate-400">AUTHENTICATED DISPATCH</span>
+            </div>
+            {isDirectAudio ? (
+              <audio controls preload="metadata" src={normalizedAudio} className="w-full h-10 rounded-lg accent-amber-500">
+                Your browser does not support audio playback.
+              </audio>
+            ) : (
+              <audio controls preload="metadata" src={normalizedAudio} className="w-full h-10 rounded-lg accent-amber-500">
+                Your browser does not support audio playback.
+              </audio>
+            )}
+            <div className="flex justify-end">
+              <a
+                href={normalizedAudio}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-400 hover:text-amber-300"
+              >
+                <span>Open / Play Audio Link</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
           </div>
-          <audio controls src={article.audioUrl} className="w-full h-10 rounded-lg accent-amber-500">
-            Your browser does not support audio playback.
-          </audio>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Audio Narration & Actions Bar */}
       <AudioArticlePlayer title={article.title} readTime={article.readTime} />
@@ -417,8 +511,31 @@ export default async function ArticlePage({ params }) {
       {/* Main Investigative Content Body */}
       <div className="prose dark:prose-invert max-w-none space-y-6 text-slate-800 dark:text-slate-200 text-base md:text-lg leading-relaxed font-sans border-b border-slate-200 dark:border-slate-800 pb-10">
         <div className="whitespace-pre-line">
-          {article.content}
+          {renderContentWithLinks(article.content)}
         </div>
+        {(article.externalLink || article.pdfUrl) && (() => {
+          const rawLink = String(article.externalLink || article.pdfUrl).trim();
+          const href = /^(https?:\/\/|\/)/i.test(rawLink) ? rawLink : `https://${rawLink}`;
+          return (
+            <div className="not-prose mt-6 p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-xs text-slate-700 dark:text-slate-300">
+                <span className="font-bold uppercase tracking-wider text-amber-800 dark:text-amber-400 block">
+                  {article.pdfUrl && !article.externalLink ? 'Official Dossier Document Link' : 'Official Reference / Dispatch Link'}
+                </span>
+                <span className="font-mono break-all">{rawLink}</span>
+              </div>
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-700 hover:bg-amber-800 text-white font-bold text-xs uppercase tracking-wider shrink-0"
+              >
+                <span>Open Link</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Verified Sources & Intelligence Citations */}

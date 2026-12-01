@@ -59,7 +59,7 @@ const DEFAULT_GATEWAY = {
   activeGateway: 'Paystack',
   currency: 'USD ($)',
   publicKey: 'pk_live_8934729837498237498234',
-  merchantEmail: 'payments@publicintel.africa',
+  merchantEmail: 'Info@publicintelsecurity.africa',
   bankAccountName: 'Plugins Media Limited - Public Intel Academy',
   bankAccountNumber: '0123984712',
   bankName: 'Standard Bank / Zenith Bank PLC',

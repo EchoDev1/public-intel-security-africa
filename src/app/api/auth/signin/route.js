@@ -30,16 +30,7 @@ export async function POST(request) {
         );
       }
 
-      const adminUser = {
-        displayName: 'Lady Dakore',
-        fullName: 'Lady Dakore Ekpendu',
-        email: 'Ekpendudakore@gmail.com',
-        role: 'admin',
-        isVerified: true,
-        joinedDate: 'September 2026',
-        bio: 'Executive Director & Chief Editor',
-        avatarInitial: 'D'
-      };
+      const adminUser = await getUserByEmail('ekpendudakore@gmail.com');
 
       // Dispatch security notification email to Super Admin via Resend
       try {

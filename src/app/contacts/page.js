@@ -9,32 +9,32 @@ const DEFAULT_BUREAUS = [
     region: 'West Africa (Headquarters)',
     city: 'Abuja & Lagos Bureau',
     address: 'Plot 428 Constitution Ave, Central Business District, Abuja, FCT, Nigeria.',
-    email: 'abuja.desk@publicintelsecurity.africa',
-    phone: '+234 (0) 902-INTEL-PISA'
+    email: 'Info@publicintelsecurity.africa',
+    phone: '09090001515'
   },
   {
     id: 'bur-02',
     region: 'East & Horn of Africa',
     city: 'Nairobi Bureau',
     address: 'Riverside Square, 5th Floor Defense Media Wing, Nairobi, Kenya.',
-    email: 'nairobi.desk@publicintelsecurity.africa',
-    phone: '+254 (0) 700-SEC-AFRICA'
+    email: 'Info@publicintelsecurity.africa',
+    phone: '09090001515'
   },
   {
     id: 'bur-03',
     region: 'Southern Africa',
     city: 'Johannesburg Bureau',
     address: 'Sandton City Towers, 11th Floor Strategic Affairs, Johannesburg, South Africa.',
-    email: 'joburg.desk@publicintelsecurity.africa',
-    phone: '+27 (0) 11-INTEL-RADAR'
+    email: 'Info@publicintelsecurity.africa',
+    phone: '09090001515'
   },
   {
     id: 'bur-04',
     region: 'North Africa',
     city: 'Cairo Bureau',
     address: 'New Cairo Tech District, Strategic Media Wing, Cairo, Egypt.',
-    email: 'cairo.desk@publicintelsecurity.africa',
-    phone: '+20 (0) 2-DEFENSE-INTEL'
+    email: 'Info@publicintelsecurity.africa',
+    phone: '09090001515'
   }
 ];
 
@@ -52,8 +52,13 @@ export default function ContactsPage() {
     try {
       const res = await fetch('/api/partnerships');
       const data = await res.json();
-      if (data?.success && Array.isArray(data.bureaus) && data.bureaus.length > 0) {
-        setBureaus(data.bureaus);
+      const list = Array.isArray(data?.bureauContacts)
+        ? data.bureauContacts
+        : Array.isArray(data?.bureaus)
+          ? data.bureaus
+          : null;
+      if (data?.success && list !== null) {
+        setBureaus(list);
       }
     } catch (_) {}
   };
@@ -143,11 +148,11 @@ export default function ContactsPage() {
           <div className="p-4 rounded-xl bg-white border border-red-200 font-mono text-xs space-y-2">
             <div>
               <span className="text-slate-400 block text-[10px] uppercase font-bold">Secure PGP Email:</span>
-              <span className="text-red-700 font-bold">tipline@publicintel.africa</span>
+              <span className="text-red-700 font-bold">Info@publicintelsecurity.africa</span>
             </div>
             <div>
               <span className="text-slate-400 block text-[10px] uppercase font-bold">Signal Encrypted Messengers:</span>
-              <span className="text-slate-900 font-bold">+234 (0) 902 444 8891</span>
+              <span className="text-slate-900 font-bold">09090001515</span>
             </div>
           </div>
         </div>

@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import { createClient } from '@supabase/supabase-js';
 import { createServerSupabaseClient } from '../supabase/server';
 import { isSupabaseConfigured } from '../supabase/client';
+import { getContent, saveContent } from '../contentStore';
 
 // Resilient fallback storage path
 const DATA_DIR = path.join(process.cwd(), '.data');
@@ -235,6 +236,15 @@ export async function saveVerifiedUser({ email, fullName, passwordHash, rawPassw
   return user;
 }
 
+export async function getUserProfileOverrides() {
+  try {
+    const profiles = await getContent('user_profiles', {});
+    return profiles && typeof profiles === 'object' ? profiles : {};
+  } catch (_) {
+    return {};
+  }
+}
+
 /**
  * 5. Get User by Email
  */
@@ -242,9 +252,12 @@ export async function getUserByEmail(email) {
   const cleanEmail = (email || '').trim().toLowerCase();
   if (!cleanEmail) return null;
 
-  // Lady Dakore Super Admin predefined profile
+  const overrides = await getUserProfileOverrides();
+  const override = overrides[cleanEmail] || null;
+
+  // Lady Dakore Super Admin predefined profile (merged with any saved profile edits)
   if (cleanEmail === 'ekpendudakore@gmail.com') {
-    return {
+    const baseAdmin = {
       displayName: 'Lady Dakore',
       fullName: 'Lady Dakore Ekpendu',
       email: 'Ekpendudakore@gmail.com',
@@ -252,33 +265,41 @@ export async function getUserByEmail(email) {
       isVerified: true,
       joinedDate: 'September 2026',
       bio: 'Executive Director & Chief Editor',
+      avatar: '',
       avatarInitial: 'D'
     };
+    const merged = override ? { ...baseAdmin, ...override, role: 'admin', email: 'Ekpendudakore@gmail.com' } : baseAdmin;
+    merged.avatarInitial = (merged.displayName || merged.fullName || 'D').charAt(0).toUpperCase();
+    return merged;
   }
+
+  let foundUser = null;
 
   if (memoryUsers.has(cleanEmail)) {
-    return memoryUsers.get(cleanEmail);
+    foundUser = memoryUsers.get(cleanEmail);
   }
 
-  try {
-    ensureStorage();
-    if (fs.existsSync(USERS_FILE)) {
-      const all = JSON.parse(fs.readFileSync(USERS_FILE, 'utf-8'));
-      if (all[cleanEmail]) {
-        memoryUsers.set(cleanEmail, all[cleanEmail]);
-        return all[cleanEmail];
+  if (!foundUser) {
+    try {
+      ensureStorage();
+      if (fs.existsSync(USERS_FILE)) {
+        const all = JSON.parse(fs.readFileSync(USERS_FILE, 'utf-8'));
+        if (all[cleanEmail]) {
+          memoryUsers.set(cleanEmail, all[cleanEmail]);
+          foundUser = all[cleanEmail];
+        }
       }
-    }
-  } catch (_) {}
+    } catch (_) {}
+  }
 
   // Check Supabase reader_accounts table
-  if (isSupabaseConfigured()) {
+  if (!foundUser && isSupabaseConfigured()) {
     try {
       const supabase = createServerSupabaseClient();
       const { data, error } = await supabase.from('reader_accounts').select('*').eq('email', cleanEmail).single();
       if (!error && data) {
         const namePart = cleanEmail.split('@')[0];
-        const userObj = {
+        foundUser = {
           id: data.id || ('user_' + crypto.randomUUID().slice(0, 8)),
           email: cleanEmail,
           fullName: data.full_name || namePart,
@@ -287,16 +308,37 @@ export async function getUserByEmail(email) {
           isVerified: Boolean(data.is_verified),
           joinedDate: data.created_at ? new Date(data.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'Recently Joined',
           bio: 'Reader Member',
+          avatar: '',
           avatarInitial: (data.display_name || data.full_name || namePart).charAt(0).toUpperCase(),
           verifiedAt: data.verified_at
         };
-        memoryUsers.set(cleanEmail, userObj);
-        return userObj;
+        memoryUsers.set(cleanEmail, foundUser);
       }
     } catch (_) {}
   }
 
-  return null;
+  if (!foundUser && override) {
+    foundUser = {
+      id: override.id || ('user_' + crypto.randomUUID().slice(0, 8)),
+      email: cleanEmail,
+      fullName: override.fullName || cleanEmail.split('@')[0],
+      displayName: override.displayName || override.fullName || cleanEmail.split('@')[0],
+      role: override.role || 'reader',
+      isVerified: true,
+      joinedDate: override.joinedDate || 'Recently Joined',
+      bio: override.bio || 'Reader Member',
+      avatar: override.avatar || '',
+      avatarInitial: (override.displayName || override.fullName || cleanEmail).charAt(0).toUpperCase()
+    };
+  }
+
+  if (foundUser && override) {
+    const merged = { ...foundUser, ...override, email: foundUser.email };
+    merged.avatarInitial = (merged.displayName || merged.fullName || cleanEmail).charAt(0).toUpperCase();
+    return merged;
+  }
+
+  return foundUser;
 }
 
 /**
@@ -381,4 +423,284 @@ export async function verifyUserCredentials(email, password) {
 
   // 4. No valid credentials matched
   return { valid: false, error: 'Invalid email or password. Please verify your credentials or create an account.' };
+}
+
+/**
+ * 7. Update any user's profile (displayName, fullName, bio, avatar, role)
+ * Persists to memory, local .data/users.json, Supabase reader_accounts, and user_profiles cloud store.
+ */
+export async function updateUserProfile(email, updates = {}) {
+  ensureStorage();
+  const cleanEmail = (email || '').trim().toLowerCase();
+  if (!cleanEmail) throw new Error('Email is required.');
+
+  const existing = (await getUserByEmail(cleanEmail)) || {
+    id: 'user_' + crypto.randomUUID().slice(0, 8),
+    email: cleanEmail,
+    fullName: cleanEmail.split('@')[0],
+    displayName: cleanEmail.split('@')[0],
+    role: cleanEmail === 'ekpendudakore@gmail.com' ? 'admin' : 'reader',
+    isVerified: true,
+    joinedDate: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+    bio: 'Reader Member',
+    avatar: ''
+  };
+
+  const nextProfile = {
+    ...existing,
+    ...(updates.displayName !== undefined ? { displayName: String(updates.displayName).trim() } : {}),
+    ...(updates.fullName !== undefined ? { fullName: String(updates.fullName).trim() } : {}),
+    ...(updates.bio !== undefined ? { bio: String(updates.bio).trim() } : {}),
+    ...(updates.avatar !== undefined ? { avatar: String(updates.avatar).trim() } : {}),
+    ...(updates.role !== undefined && cleanEmail !== 'ekpendudakore@gmail.com'
+      ? { role: updates.role === 'journalist' ? 'journalist' : 'reader' }
+      : {}),
+  };
+
+  nextProfile.avatarInitial = (nextProfile.displayName || nextProfile.fullName || cleanEmail).charAt(0).toUpperCase();
+  if (cleanEmail === 'ekpendudakore@gmail.com') {
+    nextProfile.role = 'admin';
+    nextProfile.email = 'Ekpendudakore@gmail.com';
+  }
+
+  if (cleanEmail !== 'ekpendudakore@gmail.com') {
+    memoryUsers.set(cleanEmail, nextProfile);
+    try {
+      let all = {};
+      if (fs.existsSync(USERS_FILE)) {
+        all = JSON.parse(fs.readFileSync(USERS_FILE, 'utf-8'));
+      }
+      all[cleanEmail] = { ...(all[cleanEmail] || {}), ...nextProfile };
+      fs.writeFileSync(USERS_FILE, JSON.stringify(all, null, 2));
+    } catch (_) {}
+  }
+
+  // Persist overrides in cloud-backed user_profiles store
+  const overrides = await getUserProfileOverrides();
+  overrides[cleanEmail] = {
+    ...(overrides[cleanEmail] || {}),
+    displayName: nextProfile.displayName,
+    fullName: nextProfile.fullName,
+    bio: nextProfile.bio,
+    avatar: nextProfile.avatar || '',
+    role: nextProfile.role,
+    updatedAt: new Date().toISOString()
+  };
+  await saveContent('user_profiles', overrides, { name: 'User & Admin Profile Overrides' });
+
+  // Sync to Supabase reader_accounts if applicable
+  if (isSupabaseConfigured() && cleanEmail !== 'ekpendudakore@gmail.com') {
+    try {
+      const supabase = createServerSupabaseClient();
+      await supabase.from('reader_accounts').upsert({
+        email: cleanEmail,
+        full_name: nextProfile.fullName,
+        display_name: nextProfile.displayName,
+        role: nextProfile.role,
+        is_verified: true
+      }, { onConflict: 'email' });
+    } catch (_) {}
+  }
+
+  return nextProfile;
+}
+
+/**
+ * 8. List all registered users (Readers & Journalists) for Admin management
+ */
+export async function listAllUsers() {
+  ensureStorage();
+  const userMap = new Map();
+
+  // 1. Local .data/users.json
+  try {
+    if (fs.existsSync(USERS_FILE)) {
+      const all = JSON.parse(fs.readFileSync(USERS_FILE, 'utf-8'));
+      Object.values(all).forEach((u) => {
+        if (u?.email && u.email.toLowerCase() !== 'ekpendudakore@gmail.com') {
+          userMap.set(u.email.toLowerCase(), u);
+        }
+      });
+    }
+  } catch (_) {}
+
+  // 2. Supabase reader_accounts
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = createServerSupabaseClient();
+      const { data } = await supabase.from('reader_accounts').select('*').order('created_at', { ascending: false });
+      if (Array.isArray(data)) {
+        data.forEach((row) => {
+          const clean = (row.email || '').trim().toLowerCase();
+          if (!clean || clean === 'ekpendudakore@gmail.com') return;
+          const prev = userMap.get(clean) || {};
+          userMap.set(clean, {
+            ...prev,
+            id: row.id || prev.id || ('user_' + crypto.randomUUID().slice(0, 8)),
+            email: clean,
+            fullName: row.full_name || prev.fullName || clean.split('@')[0],
+            displayName: row.display_name || prev.displayName || row.full_name || clean.split('@')[0],
+            role: row.role || prev.role || 'reader',
+            isVerified: Boolean(row.is_verified ?? prev.isVerified ?? true),
+            joinedDate: row.created_at
+              ? new Date(row.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+              : (prev.joinedDate || 'Recently Joined'),
+            bio: prev.bio || (row.role === 'journalist' ? 'Verified Journalist' : 'Reader Member'),
+            avatar: prev.avatar || ''
+          });
+        });
+      }
+    } catch (_) {}
+  }
+
+  // 3. Apply cloud profile overrides (avatars, names, roles)
+  const overrides = await getUserProfileOverrides();
+  Object.entries(overrides).forEach(([cleanEmail, ov]) => {
+    if (cleanEmail === 'ekpendudakore@gmail.com' || ov?.deleted) return;
+    const prev = userMap.get(cleanEmail) || {
+      id: 'user_' + crypto.randomUUID().slice(0, 8),
+      email: cleanEmail,
+      isVerified: true,
+      joinedDate: 'Recently Joined'
+    };
+    userMap.set(cleanEmail, {
+      ...prev,
+      ...ov,
+      email: cleanEmail
+    });
+  });
+
+  // Remove any deleted entries
+  for (const [cleanEmail, ov] of Object.entries(overrides)) {
+    if (ov?.deleted) {
+      userMap.delete(cleanEmail);
+    }
+  }
+
+  return Array.from(userMap.values()).map((u) => {
+    const { passwordHash, rawPassword, ...safe } = u;
+    return safe;
+  });
+}
+
+/**
+ * 9. Admin: Create a new verified Journalist or upgrade/downgrade an existing user
+ */
+export async function createOrUpdateJournalist({ email, fullName, password, role = 'journalist' }) {
+  ensureStorage();
+  const cleanEmail = (email || '').trim().toLowerCase();
+  if (!cleanEmail) throw new Error('Email is required.');
+  if (cleanEmail === 'ekpendudakore@gmail.com') {
+    throw new Error('Cannot modify Super Admin role.');
+  }
+
+  const existing = await getUserByEmail(cleanEmail);
+  if (existing) {
+    return await updateUserProfile(cleanEmail, {
+      role: role === 'journalist' ? 'journalist' : 'reader',
+      ...(fullName ? { fullName, displayName: fullName } : {}),
+      bio: role === 'journalist' ? 'Verified Field Journalist' : 'Reader Member'
+    });
+  }
+
+  const displayName = (fullName || cleanEmail.split('@')[0]).trim();
+  const rawPassword = password || crypto.randomBytes(6).toString('hex');
+  const newUser = {
+    id: 'user_' + crypto.randomUUID().slice(0, 8),
+    email: cleanEmail,
+    fullName: displayName,
+    displayName,
+    passwordHash: hashPassword(rawPassword),
+    role: role === 'journalist' ? 'journalist' : 'reader',
+    isVerified: true,
+    joinedDate: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+    bio: role === 'journalist' ? 'Verified Field Journalist' : 'Reader Member',
+    avatar: '',
+    avatarInitial: displayName.charAt(0).toUpperCase(),
+    verifiedAt: new Date().toISOString()
+  };
+
+  memoryUsers.set(cleanEmail, newUser);
+
+  try {
+    let all = {};
+    if (fs.existsSync(USERS_FILE)) {
+      all = JSON.parse(fs.readFileSync(USERS_FILE, 'utf-8'));
+    }
+    all[cleanEmail] = newUser;
+    fs.writeFileSync(USERS_FILE, JSON.stringify(all, null, 2));
+  } catch (_) {}
+
+  const overrides = await getUserProfileOverrides();
+  overrides[cleanEmail] = {
+    displayName: newUser.displayName,
+    fullName: newUser.fullName,
+    bio: newUser.bio,
+    avatar: '',
+    role: newUser.role,
+    updatedAt: new Date().toISOString()
+  };
+  await saveContent('user_profiles', overrides, { name: 'User & Admin Profile Overrides' });
+
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = createServerSupabaseClient();
+      await supabase.from('reader_accounts').upsert({
+        email: cleanEmail,
+        full_name: newUser.fullName,
+        display_name: newUser.displayName,
+        role: newUser.role,
+        is_verified: true,
+        verified_at: newUser.verifiedAt
+      }, { onConflict: 'email' });
+
+      const { data: listData } = await supabase.auth.admin.listUsers();
+      const existingAuth = listData?.users?.find(u => u.email?.toLowerCase() === cleanEmail);
+      if (!existingAuth) {
+        await supabase.auth.admin.createUser({
+          email: cleanEmail,
+          password: rawPassword,
+          email_confirm: true,
+          user_metadata: { full_name: newUser.fullName }
+        });
+      }
+    } catch (_) {}
+  }
+
+  const { passwordHash, ...safeUser } = newUser;
+  return safeUser;
+}
+
+/**
+ * 10. Admin: Delete a user / dummy profile permanently
+ */
+export async function deleteUserAccount(email) {
+  ensureStorage();
+  const cleanEmail = (email || '').trim().toLowerCase();
+  if (!cleanEmail || cleanEmail === 'ekpendudakore@gmail.com') {
+    throw new Error('Cannot delete Super Admin account.');
+  }
+
+  memoryUsers.delete(cleanEmail);
+
+  try {
+    if (fs.existsSync(USERS_FILE)) {
+      const all = JSON.parse(fs.readFileSync(USERS_FILE, 'utf-8'));
+      delete all[cleanEmail];
+      fs.writeFileSync(USERS_FILE, JSON.stringify(all, null, 2));
+    }
+  } catch (_) {}
+
+  const overrides = await getUserProfileOverrides();
+  overrides[cleanEmail] = { deleted: true, updatedAt: new Date().toISOString() };
+  await saveContent('user_profiles', overrides, { name: 'User & Admin Profile Overrides' });
+
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = createServerSupabaseClient();
+      await supabase.from('reader_accounts').delete().eq('email', cleanEmail);
+    } catch (_) {}
+  }
+
+  return { success: true };
 }

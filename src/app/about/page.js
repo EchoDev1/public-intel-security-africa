@@ -31,41 +31,8 @@ const DEFAULT_EDITORIAL_TEAM = [
     clearance: 'Super Admin / Top Secret',
     beats: 'Defense Policy, Intelligence Synthesis, High-Level Strategic Summits',
     status: 'Active Command',
-    avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=600&q=80',
+    avatar: '',
     email: 'Ekpendudakore@gmail.com'
-  },
-  {
-    id: 'team-02',
-    name: 'Capt. (Ret.) Tariq Adeleke',
-    role: 'Senior Naval & Littoral Security Analyst',
-    bureau: 'Lagos Maritime Operations Desk',
-    clearance: 'Level 4 Intelligence Clearance',
-    beats: 'Gulf of Guinea Maritime Defense, Autonomous Sensors, Anti-Piracy',
-    status: 'Active',
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=600&q=80',
-    email: 'tariq.adeleke@publicintelsecurity.africa'
-  },
-  {
-    id: 'team-03',
-    name: 'Dr. Raymond Adeyemi',
-    role: 'Head of Asymmetric Warfare & Sahel Desk',
-    bureau: 'Nairobi Bureau (East & Horn)',
-    clearance: 'Level 4 Intelligence Clearance',
-    beats: 'UAV Telemetry, Counter-Insurgency, Trans-Border Militias',
-    status: 'On Field Assignment',
-    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=600&q=80',
-    email: 'raymond.adeyemi@publicintelsecurity.africa'
-  },
-  {
-    id: 'team-04',
-    name: 'Farida Al-Mansoor',
-    role: 'North Africa & Mediterranean Security Fellow',
-    bureau: 'Cairo Strategic Hub',
-    clearance: 'Level 3 Analyst Clearance',
-    beats: 'Critical Infrastructure, Cyber Threats, Geopolitics',
-    status: 'Active',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80',
-    email: 'farida.mansoor@publicintelsecurity.africa'
   }
 ];
 

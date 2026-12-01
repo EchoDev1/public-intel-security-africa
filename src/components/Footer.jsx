@@ -28,16 +28,9 @@ const DEFAULT_FOOTER_SETTINGS = {
   hotlinePhone: 'Signal / PGP: 09090001515'
 };
 
-const DEFAULT_BUREAUS = [
-  { id: 'bur-01', region: 'West Africa', city: 'Abuja & Lagos Bureau', address: 'Plot 428 Constitution Ave, Central Business District, Abuja / Lagos, Nigeria' },
-  { id: 'bur-02', region: 'East & Horn', city: 'Nairobi Bureau', address: 'Riverside Square, Nairobi, Kenya' },
-  { id: 'bur-03', region: 'Southern Africa', city: 'Johannesburg Bureau', address: 'Sandton City Tower, Johannesburg, South Africa' },
-  { id: 'bur-04', region: 'North Africa', city: 'Cairo Bureau', address: 'New Cairo Tech District, Cairo, Egypt' }
-];
-
 export default function Footer() {
   const [footerSettings, setFooterSettings] = useState(DEFAULT_FOOTER_SETTINGS);
-  const [bureauContacts, setBureauContacts] = useState(DEFAULT_BUREAUS);
+  const [bureauContacts, setBureauContacts] = useState([]);
   const [socialLinks, setSocialLinks] = useState(INITIAL_SOCIAL_LINKS);
 
   const fetchFooterData = async () => {
@@ -59,8 +52,15 @@ export default function Footer() {
 
       if (partnerRes && partnerRes.ok) {
         const partData = await partnerRes.json();
-        if (partData?.success && Array.isArray(partData.bureaus) && partData.bureaus.length > 0) {
-          setBureauContacts(partData.bureaus);
+        if (partData?.success) {
+          const list = Array.isArray(partData.bureauContacts)
+            ? partData.bureauContacts
+            : Array.isArray(partData.bureaus)
+              ? partData.bureaus
+              : null;
+          if (list !== null) {
+            setBureauContacts(list);
+          }
         }
       }
     } catch (_) {}
@@ -75,7 +75,8 @@ export default function Footer() {
     };
 
     const handleBureauUpdate = (e) => {
-      if (e?.detail?.bureaus && Array.isArray(e.detail.bureaus)) setBureauContacts(e.detail.bureaus);
+      if (Array.isArray(e?.detail?.bureaus)) setBureauContacts(e.detail.bureaus);
+      else if (Array.isArray(e?.detail?.bureauContacts)) setBureauContacts(e.detail.bureauContacts);
       else fetchFooterData();
     };
 
@@ -136,14 +137,18 @@ export default function Footer() {
               Continental Bureau Network
             </h4>
             <div className="space-y-2 text-xs text-slate-300">
-              {bureauContacts.slice(0, 5).map((b) => (
-                <div key={b.id || b.city} className="flex items-start gap-2">
-                  <MapPin className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
-                  <span>
-                    <strong>{b.region || b.city}:</strong> {b.address || `${b.city}, ${b.country}`}
-                  </span>
-                </div>
-              ))}
+              {bureauContacts.length === 0 ? (
+                <p className="text-slate-500 italic">No continental bureau addresses configured.</p>
+              ) : (
+                bureauContacts.map((b) => (
+                  <div key={b.id || b.city || b.country} className="flex items-start gap-2">
+                    <MapPin className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                    <span>
+                      <strong>{b.country || b.region || b.city}:</strong> {b.address || `${b.city || ''}${b.city && b.country ? ', ' : ''}${b.country || ''}`}
+                    </span>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 

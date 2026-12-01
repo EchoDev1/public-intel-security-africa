@@ -57,8 +57,8 @@ const DEFAULT_BUREAUS = [
     region: 'West Africa Desk',
     country: 'Nigeria',
     address: 'Plot 412, Constitution Avenue, Central Business District, Abuja, FCT',
-    phone: '+234 9 291 8000',
-    email: 'abuja.bureau@publicintel.africa',
+    phone: '09090001515',
+    email: 'Info@publicintelsecurity.africa',
     isHeadquarters: true,
     officerInCharge: 'Lady Dakore Ekpendu'
   },
@@ -68,8 +68,8 @@ const DEFAULT_BUREAUS = [
     region: 'East Africa & Great Lakes',
     country: 'Kenya',
     address: 'Kilimani Intelligence Tower, Argwings Kodhek Rd, Nairobi',
-    phone: '+254 20 491 5000',
-    email: 'nairobi.bureau@publicintel.africa',
+    phone: '09090001515',
+    email: 'Info@publicintelsecurity.africa',
     isHeadquarters: false,
     officerInCharge: 'Capt. David Kiprop'
   },
@@ -79,8 +79,8 @@ const DEFAULT_BUREAUS = [
     region: 'Sahel & Littoral Atlantic',
     country: 'Senegal',
     address: 'Avenue Cheikh Anta Diop, Fann Residence, Dakar',
-    phone: '+221 33 869 2000',
-    email: 'dakar.bureau@publicintel.africa',
+    phone: '09090001515',
+    email: 'Info@publicintelsecurity.africa',
     isHeadquarters: false,
     officerInCharge: 'Col. Amadou Touré'
   }
@@ -109,11 +109,13 @@ export async function GET(request) {
     const partnerships = await getContent('partnerships_registry', DEFAULT_PARTNERSHIPS);
     const bureauContacts = await getContent('bureau_contacts', DEFAULT_BUREAUS);
 
+    const resolvedBureaus = Array.isArray(bureauContacts) ? bureauContacts : DEFAULT_BUREAUS;
     return NextResponse.json({
       success: true,
       inquiries,
       partnerships: Array.isArray(partnerships) ? partnerships : DEFAULT_PARTNERSHIPS,
-      bureauContacts: Array.isArray(bureauContacts) ? bureauContacts : DEFAULT_BUREAUS
+      bureauContacts: resolvedBureaus,
+      bureaus: resolvedBureaus
     }, {
       headers: NO_CACHE_HEADERS
     });
@@ -163,9 +165,15 @@ export async function POST(request) {
     // 4. Save Bureau Contacts (Admin)
     if (action === 'save_bureaus') {
       const { bureauContacts } = body;
-      await saveContent('bureau_contacts', bureauContacts, { name: 'Regional Bureau Contacts' });
-      try { revalidatePath('/admin'); revalidatePath('/contacts'); } catch (_) {}
-      return NextResponse.json({ success: true, message: 'Bureau contacts saved' }, { headers: NO_CACHE_HEADERS });
+      const list = Array.isArray(bureauContacts) ? bureauContacts : [];
+      await saveContent('bureau_contacts', list, { name: 'Regional Bureau Contacts' });
+      try {
+        revalidatePath('/', 'layout');
+        revalidatePath('/');
+        revalidatePath('/admin');
+        revalidatePath('/contacts');
+      } catch (_) {}
+      return NextResponse.json({ success: true, bureauContacts: list, bureaus: list, message: 'Bureau contacts saved' }, { headers: NO_CACHE_HEADERS });
     }
 
     // 5. Default: Public Inquiry Submission (from /partnership or /collaboration)

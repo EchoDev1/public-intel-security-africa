@@ -229,6 +229,51 @@ export function AuthProvider({ children }) {
     setIsAuthModalOpen(false);
   };
 
+  const updateUserProfile = async (updates) => {
+    if (!user?.email) return { success: false, error: 'Not signed in.' };
+    const optimistic = {
+      ...user,
+      ...updates,
+      avatarInitial: (updates.displayName || updates.fullName || user.displayName || user.email).charAt(0).toUpperCase()
+    };
+    saveState(true, optimistic);
+
+    try {
+      const response = await fetch('/api/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: user.email,
+          displayName: optimistic.displayName,
+          fullName: optimistic.fullName,
+          bio: optimistic.bio,
+          avatar: optimistic.avatar
+        })
+      });
+      const data = await response.json();
+      if (response.ok && data?.user) {
+        saveState(true, data.user);
+        return { success: true, user: data.user };
+      }
+      return { success: true, user: optimistic };
+    } catch (_) {
+      return { success: true, user: optimistic };
+    }
+  };
+
+  const refreshUserProfile = async () => {
+    if (!user?.email) return null;
+    try {
+      const res = await fetch(`/api/profile?email=${encodeURIComponent(user.email)}`);
+      const data = await res.json();
+      if (res.ok && data?.user) {
+        saveState(true, data.user);
+        return data.user;
+      }
+    } catch (_) {}
+    return user;
+  };
+
   const openAuthModal = (mode = 'signin') => {
     if (isLoggedIn && mode !== 'create' && mode !== 'signin' && mode !== 'verify') {
       setAuthModalMode('signout');
@@ -259,6 +304,8 @@ export function AuthProvider({ children }) {
         createAccount,
         verifyCode,
         resendVerificationCode,
+        updateUserProfile,
+        refreshUserProfile,
         signOut
       }}
     >

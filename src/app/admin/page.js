@@ -68,7 +68,8 @@ import {
   Lock,
   Key,
   Flame,
-  Handshake
+  Handshake,
+  UserCheck
 } from 'lucide-react';
 import SocialIcon from '@/components/SocialIcon';
 import { CATEGORIES, SPECIALIZED_HUBS } from '@/lib/data/categories';
@@ -84,7 +85,7 @@ import { supabase, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useAuth } from '@/context/AuthContext';
 
 export default function AdminDashboardPage() {
-  const { user, isLoggedIn, loginAsAdmin, signOut } = useAuth();
+  const { user, isLoggedIn, loginAsAdmin, signOut, updateUserProfile, refreshUserProfile } = useAuth();
   
   // Registered Admin Credentials for Lady Dakore
   const [adminEmailInput, setAdminEmailInput] = useState('');
@@ -107,8 +108,8 @@ export default function AdminDashboardPage() {
   const [headerSettings, setHeaderSettings] = useState({
     siteName: 'Public Intel Security Africa',
     tagline: 'Leading Pan-African Security, Defense & Strategic Intelligence Media',
-    emergencyPhone: '+234 800-PUBLIC-INTEL (+234 800 782542)',
-    emergencyEmail: 'tipline@publicintel.africa',
+    emergencyPhone: '09090001515',
+    emergencyEmail: 'Info@publicintelsecurity.africa',
     breakingTickerText: 'MARITIME ALERT: Gulf of Guinea Multinational Naval Patrol Upgraded across Sector B • SADC Regional Force Mandate Extended',
     showBreakingTicker: true
   });
@@ -126,7 +127,7 @@ export default function AdminDashboardPage() {
     nairobiOffice: 'Westlands Security Media Centre, Ring Road, Nairobi, Kenya',
     johannesburgOffice: 'Sandton Defense Intelligence Hub, Rivonia Road, Johannesburg, South Africa',
     hotline: '+234 800 782542',
-    officialEmail: 'bureau@publicintel.africa',
+    officialEmail: 'Info@publicintelsecurity.africa',
     copyright: '© 2026 Public Intel Security Africa. A Division of Plugins Media Limited. All Rights Reserved.'
   });
 
@@ -488,7 +489,7 @@ export default function AdminDashboardPage() {
     activeGateway: 'Paystack', // 'Paystack', 'Flutterwave', 'Stripe', 'Bank Wire Transfer', 'Free Accreditation Only'
     currency: 'USD ($)',
     publicKey: 'pk_live_8934729837498237498234',
-    merchantEmail: 'payments@publicintel.africa',
+    merchantEmail: 'Info@publicintelsecurity.africa',
     bankAccountName: 'Plugins Media Limited - Public Intel Academy',
     bankAccountNumber: '0123984712',
     bankName: 'Standard Bank / Zenith Bank PLC',
@@ -590,8 +591,8 @@ export default function AdminDashboardPage() {
       country: 'Nigeria',
       region: 'West Africa',
       address: 'Plot 418, Constitution Avenue, Central Business District, Abuja',
-      phone: '+234 800 782542',
-      email: 'abuja@publicintel.africa',
+      phone: '09090001515',
+      email: 'Info@publicintelsecurity.africa',
       isHeadquarters: true,
       officerInCharge: 'Lady Dakore Ekpendu'
     },
@@ -601,8 +602,8 @@ export default function AdminDashboardPage() {
       country: 'Kenya',
       region: 'East & Horn of Africa',
       address: 'Westlands Security Media Centre, Ring Road, Nairobi',
-      phone: '+254 20 892 3400',
-      email: 'nairobi@publicintel.africa',
+      phone: '09090001515',
+      email: 'Info@publicintelsecurity.africa',
       isHeadquarters: false,
       officerInCharge: 'Col. Robert Mensah'
     },
@@ -612,8 +613,8 @@ export default function AdminDashboardPage() {
       country: 'South Africa',
       region: 'Southern Africa',
       address: 'Sandton Defense Intelligence Hub, Rivonia Road, Johannesburg',
-      phone: '+27 11 890 2311',
-      email: 'johannesburg@publicintel.africa',
+      phone: '09090001515',
+      email: 'Info@publicintelsecurity.africa',
       isHeadquarters: false,
       officerInCharge: 'Dr. Thabo Sithole'
     },
@@ -623,8 +624,8 @@ export default function AdminDashboardPage() {
       country: 'Egypt',
       region: 'North Africa',
       address: 'New Cairo Tech District, Intelligence Media Tower, Cairo',
-      phone: '+20 2 3345 8900',
-      email: 'cairo@publicintel.africa',
+      phone: '09090001515',
+      email: 'Info@publicintelsecurity.africa',
       isHeadquarters: false,
       officerInCharge: 'Farida Al-Mansoor'
     }
@@ -768,7 +769,7 @@ export default function AdminDashboardPage() {
   const [editingThreat, setEditingThreat] = useState(null);
 
   // -------------------------------------------------------------
-  // 15. EDITORIAL BOARD & FIELD FELLOWS
+  // 15. EDITORIAL BOARD & FIELD FELLOWS + ADMIN PROFILE + USERS
   // -------------------------------------------------------------
   const [editorialTeam, setEditorialTeam] = useState([
     {
@@ -779,43 +780,51 @@ export default function AdminDashboardPage() {
       clearance: 'Super Admin / Top Secret',
       beats: 'Defense Policy, Intelligence Synthesis, High-Level Strategic Summits',
       status: 'Active Command',
-      avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=600&q=80',
+      avatar: '',
       email: 'Ekpendudakore@gmail.com'
-    },
-    {
-      id: 'team-02',
-      name: 'Capt. (Ret.) Tariq Adeleke',
-      role: 'Senior Naval & Littoral Security Analyst',
-      bureau: 'Lagos Maritime Operations Desk',
-      clearance: 'Level 4 Intelligence Clearance',
-      beats: 'Gulf of Guinea Maritime Defense, Autonomous Sensors, Anti-Piracy',
-      status: 'Active',
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=600&q=80',
-      email: 'tariq.adeleke@publicintelsecurity.africa'
-    },
-    {
-      id: 'team-03',
-      name: 'Dr. Raymond Adeyemi',
-      role: 'Head of Asymmetric Warfare & Sahel Desk',
-      bureau: 'Nairobi Bureau (East & Horn)',
-      clearance: 'Level 4 Intelligence Clearance',
-      beats: 'UAV Telemetry, Counter-Insurgency, Trans-Border Militias',
-      status: 'On Field Assignment',
-      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=600&q=80',
-      email: 'raymond.adeyemi@publicintelsecurity.africa'
-    },
-    {
-      id: 'team-04',
-      name: 'Farida Al-Mansoor',
-      role: 'North Africa & Mediterranean Security Fellow',
-      bureau: 'Cairo Strategic Hub',
-      clearance: 'Level 3 Analyst Clearance',
-      beats: 'Critical Infrastructure, Cyber Threats, Geopolitics',
-      status: 'Active',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80',
-      email: 'farida.mansoor@publicintelsecurity.africa'
     }
   ]);
+  const [registeredUsers, setRegisteredUsers] = useState([]);
+  const [newJournalistModal, setNewJournalistModal] = useState(false);
+  const [newJournalist, setNewJournalist] = useState({
+    fullName: '',
+    email: '',
+    password: '',
+    role: 'journalist'
+  });
+  const [adminProfileForm, setAdminProfileForm] = useState({
+    displayName: user?.displayName || 'Lady Dakore',
+    fullName: user?.fullName || 'Lady Dakore Ekpendu',
+    bio: user?.bio || 'Executive Director & Chief Editor',
+    avatar: user?.avatar || ''
+  });
+
+  useEffect(() => {
+    if (user?.email) {
+      setAdminProfileForm({
+        displayName: user.displayName || 'Lady Dakore',
+        fullName: user.fullName || 'Lady Dakore Ekpendu',
+        bio: user.bio || 'Executive Director & Chief Editor',
+        avatar: user.avatar || ''
+      });
+    }
+  }, [user]);
+
+  const fetchRegisteredUsers = async () => {
+    try {
+      const res = await fetch('/api/users');
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.users)) {
+        setRegisteredUsers(data.users);
+      }
+    } catch (_) {}
+  };
+
+  useEffect(() => {
+    fetchRegisteredUsers();
+    refreshUserProfile?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [newTeamModal, setNewTeamModal] = useState(false);
   const [newTeamMember, setNewTeamMember] = useState({
     name: '',
@@ -1005,7 +1014,7 @@ export default function AdminDashboardPage() {
       if (data?.success) {
         if (Array.isArray(data.inquiries)) setPartnershipInquiries(data.inquiries);
         if (Array.isArray(data.partnerships) && data.partnerships.length > 0) setPartnerships(data.partnerships);
-        if (Array.isArray(data.bureauContacts) && data.bureauContacts.length > 0) setBureauContacts(data.bureauContacts);
+        if (Array.isArray(data.bureauContacts)) setBureauContacts(data.bureauContacts);
       }
     } catch (_) {}
   };
@@ -1048,7 +1057,7 @@ export default function AdminDashboardPage() {
     try {
       const res = await fetch('/api/women-in-security', { cache: 'no-store' });
       const data = await res.json();
-      if (data?.success && Array.isArray(data.profiles) && data.profiles.length > 0) {
+      if (data?.success && Array.isArray(data.profiles)) {
         setWomenList(data.profiles);
       }
     } catch (_) {}
@@ -1104,6 +1113,11 @@ export default function AdminDashboardPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'save_bureaus', bureauContacts: updatedBureaus })
       });
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('pisa_bureau_contacts_updated', {
+          detail: { bureauContacts: updatedBureaus }
+        }));
+      }
     } catch (_) {}
   };
 
@@ -1177,7 +1191,7 @@ export default function AdminDashboardPage() {
         if (data.footerSettings) setFooterSettings(data.footerSettings);
         if (Array.isArray(data.socialLinks) && data.socialLinks.length > 0) setSocialLinks(data.socialLinks);
         if (Array.isArray(data.specializedDivisions) && data.specializedDivisions.length > 0) setSpecializedDivisions(data.specializedDivisions);
-        if (Array.isArray(data.editorialTeam) && data.editorialTeam.length > 0) setEditorialTeam(data.editorialTeam);
+        if (Array.isArray(data.editorialTeam)) setEditorialTeam(data.editorialTeam);
       }
     } catch (_) {}
   };
@@ -1336,6 +1350,37 @@ export default function AdminDashboardPage() {
       }
     } catch (_) {
       showToast("Error purging dummy articles.");
+    }
+  };
+
+  const handlePurgeAllDummyProfiles = async () => {
+    if (!window.confirm("Are you sure you want to permanently delete all dummy profiles (including editorial & women-in-security dummy profiles with dummy images)?")) {
+      return;
+    }
+    try {
+      const [edRes, wisRes] = await Promise.all([
+        fetch('/api/platform-config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'purge_dummy_profiles' })
+        }),
+        fetch('/api/women-in-security', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'purge_dummy' })
+        })
+      ]);
+      const edData = await edRes.json().catch(() => null);
+      const wisData = await wisRes.json().catch(() => null);
+      if (edData?.success && Array.isArray(edData.editorialTeam)) {
+        setEditorialTeam(edData.editorialTeam);
+      }
+      if (wisData?.success) {
+        setWomenList([]);
+      }
+      showToast("All dummy profiles deleted permanently with zero error!");
+    } catch (_) {
+      showToast("Error purging dummy profiles.");
     }
   };
 
@@ -2139,6 +2184,8 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
         { id: 'specialized_divisions', label: 'Specialized Divisions Directory', icon: Layers, badge: specializedDivisions.length },
         { id: 'women_in_security', label: 'Women in Security Profiles', icon: Sparkles, badge: womenList.length },
         { id: 'editorial_team', label: 'Editorial Board & Fellows', icon: Users, badge: editorialTeam.length },
+        { id: 'users_management', label: 'Readers & Journalists', icon: UserCheck, badge: registeredUsers.length },
+        { id: 'my_profile', label: 'Edit Admin Profile', icon: Settings },
       ]
     },
     {
@@ -2362,6 +2409,13 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                 >
                   Review Pending Intelligence ({eyewitnessReports.filter(r => r.verificationStatus === 'Pending Verification').length + communityReports.filter(r => r.verificationStatus === 'Pending Verification').length})
                 </button>
+                <button
+                  onClick={handlePurgeAllDummyProfiles}
+                  className="px-4 py-2 rounded-xl bg-red-800 hover:bg-red-900 text-white font-bold text-xs uppercase tracking-wider shadow-sm flex items-center gap-1.5"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>Delete All Dummy Profiles</span>
+                </button>
               </div>
             </div>
 
@@ -2573,6 +2627,15 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                   </button>
                 )}
 
+                <button
+                  onClick={handlePurgeAllDummyProfiles}
+                  className="px-4 py-2 rounded-xl bg-red-950/80 hover:bg-red-900 text-red-200 border border-red-800 font-bold text-xs uppercase tracking-wider shadow-sm flex items-center gap-1.5 transition-colors"
+                  title="Permanently remove all dummy profiles and dummy profile images"
+                >
+                  <Trash2 className="w-4 h-4 text-red-400" />
+                  <span>Delete All Dummy Profiles</span>
+                </button>
+
                 <div className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300 flex items-center gap-2">
                   <span className="text-emerald-400 font-bold">● Real Uploads: {realArticlesCount}</span>
                   <span className="text-slate-600">|</span>
@@ -2706,16 +2769,29 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                       {/* Actions Footer */}
                       <div className="p-4 pt-0 space-y-2">
                         <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                          <Link href={`/article/${art.slug}`} target="_blank" className="font-bold text-amber-700 dark:text-amber-400 hover:underline flex items-center gap-1">
-                            <span>Live View</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </Link>
+                          <div className="flex items-center gap-2">
+                            <Link href={`/article/${art.slug}`} target="_blank" className="font-bold text-amber-700 dark:text-amber-400 hover:underline flex items-center gap-1">
+                              <span>Live View</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </Link>
+                            {(art.externalLink || art.pdfUrl) && (
+                              <a
+                                href={/^(https?:\/\/|\/)/i.test(art.externalLink || art.pdfUrl) ? (art.externalLink || art.pdfUrl) : `https://${art.externalLink || art.pdfUrl}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-bold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
+                              >
+                                <span>Open Link</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            )}
+                          </div>
 
                           <div className="flex items-center gap-2">
                             <button
                               onClick={async () => {
                                 const nextVal = !art.isTrending;
-                                const updated = { ...art, isTrending: nextVal };
+                                const updated = { ...art, isTrending: nextVal, isEdit: true, actorEmail: (user?.email || 'Ekpendudakore@gmail.com').toLowerCase() };
                                 setArticlesList(articlesList.map(a => a.id === art.id ? updated : a));
                                 showToast(`Story "${art.title.slice(0, 25)}..." ${nextVal ? 'promoted to Trending' : 'removed from Trending'}.`);
                                 try {
@@ -2741,7 +2817,7 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                             <button
                               onClick={async () => {
                                 const nextVal = !art.isBreaking;
-                                const updated = { ...art, isBreaking: nextVal };
+                                const updated = { ...art, isBreaking: nextVal, isEdit: true, actorEmail: (user?.email || 'Ekpendudakore@gmail.com').toLowerCase() };
                                 setArticlesList(articlesList.map(a => a.id === art.id ? updated : a));
                                 showToast(`Breaking alert for "${art.title.slice(0, 25)}..." toggled.`);
                                 try {
@@ -2839,16 +2915,20 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                   categorySlug: chosenCat.slug,
                   categoryName: chosenCat.name,
                   author: {
-                    name: newArticle.authorName || 'Lady Dakore Ekpendu',
-                    role: newArticle.authorRole || 'Executive Director & Chief Editor',
-                    avatar: ''
+                    name: newArticle.authorName || user?.fullName || user?.displayName || 'Lady Dakore Ekpendu',
+                    role: newArticle.authorRole || user?.bio || 'Executive Director & Chief Editor',
+                    avatar: user?.avatar || '',
+                    email: user?.email || 'Ekpendudakore@gmail.com'
                   },
+                  authorEmail: (user?.email || 'Ekpendudakore@gmail.com').toLowerCase(),
+                  actorEmail: (user?.email || 'Ekpendudakore@gmail.com').toLowerCase(),
                   coverImage: articlePhotoPreview || newArticle.coverImage || 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80',
                   coverCaption: newArticle.coverCaption || 'Public Intel Security Africa field lens.',
                   videoUrl: articleVideoPreview || newArticle.videoUrl || '',
                   videoCaption: newArticle.videoCaption || '',
                   audioUrl: articleAudioPreview || newArticle.audioUrl || '',
                   audioCaption: newArticle.audioCaption || '',
+                  externalLink: newArticle.externalLink || '',
                   region: newArticle.region || 'West Africa',
                   country: newArticle.country || 'Nigeria',
                   readTime: `${Math.max(3, Math.ceil(((newArticle.content || newArticle.excerpt || '').split(' ').length) / 180))} min read`,
@@ -2868,6 +2948,14 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                     body: JSON.stringify(article)
                   });
                   const data = await res.json();
+                  if (!res.ok) {
+                    const errMsg = data?.error || 'Could not publish article.';
+                    showToast(errMsg);
+                    if (res.status === 409 || data?.duplicate) {
+                      window.alert(errMsg);
+                    }
+                    return;
+                  }
                   if (data?.success) {
                     showToast(`Article "${article.title}" published live! Dummy news phased out.`);
                     fetchLiveArticles();
@@ -3194,6 +3282,19 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                       </div>
                     )}
                   </div>
+                  <div className="space-y-2 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                    <label className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1">
+                      <ExternalLink className="w-3.5 h-3.5 text-amber-600" />
+                      <span>Reference / External Link (Optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="https://example.com/official-dispatch"
+                      value={newArticle.externalLink || ''}
+                      onChange={(e) => setNewArticle({ ...newArticle, externalLink: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-[11px]"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -3492,6 +3593,66 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                 Save Footer Settings
               </button>
             </form>
+
+            {/* Countries & Continental Bureau Addresses (Directly Reflected in Footer) */}
+            <div className="pt-6 border-t border-slate-200 dark:border-slate-800 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
+                    <MapPin className="w-4 h-4 text-amber-600" />
+                    <span>Footer Countries &amp; Continental Addresses ({bureauContacts.length})</span>
+                  </h3>
+                  <p className="text-[11px] text-slate-500">Only the countries and continental addresses listed here appear in the website footer.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setNewBureauModal(true)}
+                  className="px-3.5 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-bold text-xs uppercase tracking-wider"
+                >
+                  + Add Country / Address
+                </button>
+              </div>
+
+              {bureauContacts.length === 0 ? (
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-500">
+                  No country or continental addresses added yet. Click &ldquo;+ Add Country / Address&rdquo; above to add one to the footer.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                  {bureauContacts.map((b, idx) => (
+                    <div key={b.id || idx} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 flex flex-col justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-amber-700 dark:text-amber-400">{b.country || b.region || b.city}</div>
+                        <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">{b.city} • {b.region}</div>
+                        <div className="text-slate-600 dark:text-slate-400 mt-1">{b.address}</div>
+                      </div>
+                      <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-end gap-3 font-bold">
+                        <button
+                          type="button"
+                          onClick={() => setEditingBureau({ ...b })}
+                          className="text-blue-600 hover:text-blue-800"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!window.confirm(`Delete ${b.country || b.city} address from footer?`)) return;
+                            const updated = bureauContacts.filter((_, i) => i !== idx);
+                            setBureauContacts(updated);
+                            handleSaveBureaus(updated);
+                            showToast(`Removed ${b.country || b.city} from footer.`);
+                          }}
+                          className="text-red-500 hover:text-red-700"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -4331,12 +4492,35 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
               <p className="text-xs text-pink-200 max-w-2xl leading-relaxed">
                 Spotlight female commanders, defense researchers, peacebuilders, and cybersecurity leaders across the African continent.
               </p>
-              <div className="pt-2">
+              <div className="pt-2 flex flex-wrap items-center gap-3">
                 <button
                   onClick={() => setNewWomanModal(true)}
                   className="px-4 py-2 rounded-xl bg-white text-pink-950 font-bold text-xs"
                 >
                   + Add Woman Leader Profile
+                </button>
+                <button
+                  onClick={async () => {
+                    if (!window.confirm('Delete all dummy Women in Security profiles permanently?')) return;
+                    try {
+                      const res = await fetch('/api/women-in-security', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'purge_dummy' })
+                      });
+                      const data = await res.json();
+                      if (data?.success) {
+                        setWomenList([]);
+                        showToast('All dummy Women in Security profiles deleted permanently!');
+                      }
+                    } catch (_) {
+                      showToast('Error deleting dummy profiles.');
+                    }
+                  }}
+                  className="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-xs flex items-center gap-1.5"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete All Dummy Profiles</span>
                 </button>
               </div>
             </div>
@@ -5293,6 +5477,312 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
         )}
 
         {/* ========================================================================= */}
+        {/* 14B. READERS & JOURNALISTS MANAGEMENT                                     */}
+        {/* ========================================================================= */}
+        {activeTab === 'users_management' && (
+          <div className="space-y-6">
+            <div className="p-6 rounded-3xl bg-slate-900 text-white shadow-xs space-y-3">
+              <div className="flex items-center gap-2">
+                <UserCheck className="w-5 h-5 text-amber-400" />
+                <span className="text-xs font-black uppercase tracking-widest text-amber-400">
+                  User Roles & Journalist Accreditation
+                </span>
+              </div>
+              <h2 className="text-xl md:text-2xl font-black font-serif">
+                Readers & Verified Journalists ({registeredUsers.length})
+              </h2>
+              <p className="text-xs text-slate-300 max-w-2xl leading-relaxed">
+                Upgrade any reader to a Verified Journalist (granting them automatic permission to publish, edit, and delete only their own verified news), add a new journalist directly, or delete dummy/inactive profiles.
+              </p>
+              <div className="pt-2 flex flex-wrap items-center gap-3">
+                <button
+                  onClick={() => setNewJournalistModal(true)}
+                  className="px-4 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-bold text-xs uppercase tracking-wider shadow-sm flex items-center gap-1.5"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>+ Add Verified Journalist</span>
+                </button>
+                <button
+                  onClick={handlePurgeAllDummyProfiles}
+                  className="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-xs uppercase tracking-wider shadow-sm flex items-center gap-1.5"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>Delete All Dummy Profiles</span>
+                </button>
+              </div>
+            </div>
+
+            {newJournalistModal && (
+              <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-amber-500/40 shadow-sm space-y-4 text-xs">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-sm text-slate-900 dark:text-white">Add New Verified Journalist</h3>
+                  <button onClick={() => setNewJournalistModal(false)} className="text-slate-400 hover:text-slate-600"><X className="w-4 h-4" /></button>
+                </div>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    try {
+                      const res = await fetch('/api/users', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          actorEmail: user?.email || 'Ekpendudakore@gmail.com',
+                          ...newJournalist
+                        })
+                      });
+                      const data = await res.json();
+                      if (data?.success) {
+                        setRegisteredUsers(data.users || []);
+                        setNewJournalist({ fullName: '', email: '', password: '', role: 'journalist' });
+                        setNewJournalistModal(false);
+                        showToast(data.message || 'Journalist added successfully!');
+                      } else {
+                        showToast(data?.error || 'Failed to add journalist.');
+                      }
+                    } catch (_) {
+                      showToast('Network error adding journalist.');
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Full Name"
+                    value={newJournalist.fullName}
+                    onChange={(e) => setNewJournalist(prev => ({ ...prev, fullName: e.target.value }))}
+                    className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  />
+                  <input
+                    type="email"
+                    required
+                    placeholder="Email Address"
+                    value={newJournalist.email}
+                    onChange={(e) => setNewJournalist(prev => ({ ...prev, email: e.target.value }))}
+                    className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  />
+                  <input
+                    type="password"
+                    required
+                    placeholder="Initial Password"
+                    value={newJournalist.password}
+                    onChange={(e) => setNewJournalist(prev => ({ ...prev, password: e.target.value }))}
+                    className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  />
+                  <div className="sm:col-span-3 flex justify-end gap-2">
+                    <button type="button" onClick={() => setNewJournalistModal(false)} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">Cancel</button>
+                    <button type="submit" className="px-4 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-bold">Create Journalist Account</button>
+                  </div>
+                </form>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {registeredUsers.length === 0 ? (
+                <div className="md:col-span-2 p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500">
+                  No registered reader or journalist accounts yet. Use &ldquo;+ Add Verified Journalist&rdquo; above or wait for readers to sign up.
+                </div>
+              ) : (
+                registeredUsers.map((u) => (
+                  <div key={u.email} className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 flex flex-col justify-between gap-3 text-xs">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        {u.avatar ? (
+                          <img src={u.avatar} alt={u.fullName || u.email} className="w-10 h-10 rounded-full object-cover border border-amber-500 shrink-0" />
+                        ) : (
+                          <div className="w-10 h-10 rounded-full bg-amber-600 text-white flex items-center justify-center font-bold uppercase shrink-0">
+                            {(u.displayName || u.fullName || u.email).charAt(0)}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900 dark:text-white truncate">{u.fullName || u.displayName}</div>
+                          <div className="font-mono text-[11px] text-slate-500 truncate">{u.email}</div>
+                        </div>
+                      </div>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                        u.role === 'journalist'
+                          ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                      }`}>
+                        {u.role || 'reader'}
+                      </span>
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                      <button
+                        onClick={async () => {
+                          const nextRole = u.role === 'journalist' ? 'reader' : 'journalist';
+                          try {
+                            const res = await fetch('/api/users', {
+                              method: 'PATCH',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                actorEmail: user?.email || 'Ekpendudakore@gmail.com',
+                                email: u.email,
+                                role: nextRole
+                              })
+                            });
+                            const data = await res.json();
+                            if (data?.success) {
+                              setRegisteredUsers(data.users || []);
+                              showToast(data.message || `Role updated to ${nextRole}`);
+                            }
+                          } catch (_) {
+                            showToast('Error updating user role.');
+                          }
+                        }}
+                        className={`px-3 py-1.5 rounded-lg font-bold ${
+                          u.role === 'journalist'
+                            ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                            : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                        }`}
+                      >
+                        {u.role === 'journalist' ? 'Downgrade to Reader' : 'Upgrade to Journalist'}
+                      </button>
+
+                      <button
+                        onClick={async () => {
+                          if (!window.confirm(`Permanently delete profile for ${u.email}?`)) return;
+                          try {
+                            const res = await fetch(
+                              `/api/users?email=${encodeURIComponent(u.email)}&actorEmail=${encodeURIComponent(user?.email || 'Ekpendudakore@gmail.com')}`,
+                              { method: 'DELETE' }
+                            );
+                            const data = await res.json();
+                            if (data?.success) {
+                              setRegisteredUsers(data.users || []);
+                              showToast(`Deleted profile ${u.email}.`);
+                            }
+                          } catch (_) {
+                            showToast('Error deleting profile.');
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 font-bold"
+                      >
+                        Delete Profile
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* 14C. EDIT ADMIN PROFILE (NAME & PHOTO REFLECTED ON PUBLISHED NEWS)        */}
+        {/* ========================================================================= */}
+        {activeTab === 'my_profile' && (
+          <div className="space-y-6">
+            <div className="p-6 rounded-3xl bg-slate-900 text-white shadow-xs space-y-2">
+              <span className="text-xs font-black uppercase tracking-widest text-amber-400">
+                Executive Command Profile
+              </span>
+              <h2 className="text-xl md:text-2xl font-black font-serif">
+                Edit Admin Profile (Name &amp; Photo)
+              </h2>
+              <p className="text-xs text-slate-300 max-w-2xl leading-relaxed">
+                Update your display name, title, and profile photo. Your photo and name automatically appear on every news article you publish.
+              </p>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const res = await updateUserProfile?.({
+                  displayName: adminProfileForm.displayName,
+                  fullName: adminProfileForm.fullName,
+                  bio: adminProfileForm.bio,
+                  avatar: adminProfileForm.avatar
+                });
+                if (res?.success) {
+                  setNewArticle(prev => ({
+                    ...prev,
+                    authorName: adminProfileForm.fullName || adminProfileForm.displayName,
+                    authorRole: adminProfileForm.bio || prev.authorRole
+                  }));
+                  setEditorialTeam(prev => prev.map(m =>
+                    (m.id === 'team-01' || m.email?.toLowerCase() === 'ekpendudakore@gmail.com')
+                      ? { ...m, name: adminProfileForm.fullName || m.name, role: adminProfileForm.bio || m.role, avatar: adminProfileForm.avatar || m.avatar }
+                      : m
+                  ));
+                  showToast('Admin profile updated! Your photo will reflect on all published news.');
+                } else {
+                  showToast('Failed to update admin profile.');
+                }
+              }}
+              className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5 text-xs"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                {adminProfileForm.avatar ? (
+                  <img src={adminProfileForm.avatar} alt={adminProfileForm.fullName} className="w-20 h-20 rounded-full object-cover border-2 border-amber-500 shrink-0" />
+                ) : (
+                  <div className="w-20 h-20 rounded-full bg-amber-600 text-white flex items-center justify-center font-bold text-2xl uppercase shrink-0">
+                    {(adminProfileForm.displayName || 'D').charAt(0)}
+                  </div>
+                )}
+                <div className="space-y-2 flex-1">
+                  <label className="font-bold uppercase text-slate-700 dark:text-slate-300 block">Profile Photo</label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => handlePhotoUpload(e, (url) => setAdminProfileForm(prev => ({ ...prev, avatar: url })), (url) => setAdminProfileForm(prev => ({ ...prev, avatar: url })))}
+                    className="block w-full text-xs text-slate-500"
+                  />
+                  <input
+                    type="text"
+                    value={adminProfileForm.avatar || ''}
+                    onChange={(e) => setAdminProfileForm(prev => ({ ...prev, avatar: e.target.value }))}
+                    placeholder="Or paste image URL..."
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="font-bold uppercase text-slate-700 dark:text-slate-300">Display Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={adminProfileForm.displayName}
+                    onChange={(e) => setAdminProfileForm(prev => ({ ...prev, displayName: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-bold uppercase text-slate-700 dark:text-slate-300">Full Name (Byline)</label>
+                  <input
+                    type="text"
+                    required
+                    value={adminProfileForm.fullName}
+                    onChange={(e) => setAdminProfileForm(prev => ({ ...prev, fullName: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-bold uppercase text-slate-700 dark:text-slate-300">Editorial Title / Bio</label>
+                <input
+                  type="text"
+                  value={adminProfileForm.bio}
+                  onChange={(e) => setAdminProfileForm(prev => ({ ...prev, bio: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="px-5 py-2.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-bold uppercase tracking-wider"
+              >
+                Save Admin Profile
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
         {/* 15. EDITORIAL BOARD & FIELD FELLOWS DIRECTORY                              */}
         {/* ========================================================================= */}
         {activeTab === 'editorial_team' && (
@@ -5310,13 +5800,20 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
               <p className="text-xs text-slate-300 max-w-2xl leading-relaxed">
                 Accredit, edit credentials, assign continental bureaus, or manage clearances for all intelligence correspondents, naval fellows, and investigative editors.
               </p>
-              <div className="pt-2 flex items-center gap-3">
+              <div className="pt-2 flex flex-wrap items-center gap-3">
                 <button
                   onClick={() => setNewTeamModal(true)}
                   className="px-4 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-bold text-xs uppercase tracking-wider shadow-sm flex items-center gap-1.5"
                 >
                   <Plus className="w-4 h-4" />
                   <span>+ Accredit New Fellow</span>
+                </button>
+                <button
+                  onClick={handlePurgeAllDummyProfiles}
+                  className="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-xs uppercase tracking-wider shadow-sm flex items-center gap-1.5"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>Delete All Dummy Profiles</span>
                 </button>
               </div>
             </div>
@@ -7137,9 +7634,12 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                 e.preventDefault();
                 const updated = {
                   ...editingArticle,
+                  isEdit: true,
+                  actorEmail: (user?.email || 'Ekpendudakore@gmail.com').toLowerCase(),
                   coverImage: editArticlePhotoPreview || editingArticle.coverImage || 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80',
                   videoUrl: editArticleVideoPreview || editingArticle.videoUrl || '',
                   audioUrl: editArticleAudioPreview || editingArticle.audioUrl || '',
+                  externalLink: editingArticle.externalLink || '',
                   categoryName: CATEGORIES.find(c => c.slug === editingArticle.categorySlug)?.name || editingArticle.categoryName || 'National Security'
                 };
 
@@ -7367,6 +7867,16 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                       onChange={(e) => handleAudioUpload(e, setEditArticleAudioPreview, (url) => setEditingArticle(prev => ({ ...prev, audioUrl: url })))}
                     />
                   </label>
+                </div>
+                <div className="space-y-1">
+                  <label className="font-bold text-slate-700 dark:text-slate-300">Reference / External Link</label>
+                  <input
+                    type="text"
+                    placeholder="https://example.com/official-dispatch"
+                    value={editingArticle.externalLink || ''}
+                    onChange={(e) => setEditingArticle({ ...editingArticle, externalLink: e.target.value })}
+                    className="w-full px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-[11px]"
+                  />
                 </div>
               </div>
 
@@ -8188,7 +8698,7 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                   <input
                     type="email"
                     required
-                    placeholder="dakar@publicintel.africa"
+                    placeholder="Info@publicintelsecurity.africa"
                     value={editingBureau ? editingBureau.email : newBureau.email}
                     onChange={(e) => editingBureau ? setEditingBureau({ ...editingBureau, email: e.target.value }) : setNewBureau({ ...newBureau, email: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-[11px]"
@@ -8455,7 +8965,7 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                     beats: newTeamMember.beats || 'Defense & Strategic Affairs',
                     status: newTeamMember.status || 'Active',
                     avatar: teamPhotoPreview || newTeamMember.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80',
-                    email: newTeamMember.email || 'fellow@publicintelsecurity.africa'
+                    email: newTeamMember.email || 'Info@publicintelsecurity.africa'
                   };
                   const updated = [...editorialTeam, m];
                   setEditorialTeam(updated);
@@ -8483,7 +8993,7 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                   <label className="font-bold uppercase text-slate-700 dark:text-slate-300">Official Email</label>
                   <input
                     type="email"
-                    placeholder="kwame.mensah@publicintel.africa"
+                    placeholder="Info@publicintelsecurity.africa"
                     value={editingTeamMember ? editingTeamMember.email : newTeamMember.email}
                     onChange={(e) => editingTeamMember ? setEditingTeamMember({ ...editingTeamMember, email: e.target.value }) : setNewTeamMember({ ...newTeamMember, email: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-[11px]"
