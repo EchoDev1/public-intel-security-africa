@@ -18,26 +18,29 @@ export default function RadioStationPage() {
   const [radioChannels, setRadioChannels] = useState([]);
   const [podcasts, setPodcasts] = useState(PODCAST_EPISODES);
 
-  const fetchMedia = async () => {
-    try {
-      const res = await fetch('/api/broadcast-media');
-      const data = await res.json();
-      if (data?.success) {
-        if (Array.isArray(data.radioChannels) && data.radioChannels.length > 0) {
-          setRadioChannels(data.radioChannels);
-        }
-        if (Array.isArray(data.podcastShows) && data.podcastShows.length > 0) {
-          setPodcasts(data.podcastShows);
-        }
-      }
-    } catch (_) {}
-  };
-
   useEffect(() => {
+    let mounted = true;
+    const fetchMedia = async () => {
+      try {
+        const res = await fetch('/api/broadcast-media');
+        const data = await res.json();
+        if (mounted && data?.success) {
+          if (Array.isArray(data.radioChannels) && data.radioChannels.length > 0) {
+            setRadioChannels(data.radioChannels);
+          }
+          if (Array.isArray(data.podcastShows) && data.podcastShows.length > 0) {
+            setPodcasts(data.podcastShows);
+          }
+        }
+      } catch (_) {}
+    };
     fetchMedia();
     const handleUpdate = () => fetchMedia();
     window.addEventListener('pisa_broadcast_media_updated', handleUpdate);
-    return () => window.removeEventListener('pisa_broadcast_media_updated', handleUpdate);
+    return () => {
+      mounted = false;
+      window.removeEventListener('pisa_broadcast_media_updated', handleUpdate);
+    };
   }, []);
 
   return (

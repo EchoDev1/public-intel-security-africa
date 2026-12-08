@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { 
   Radio as RadioIcon, 
@@ -8,17 +8,54 @@ import {
   Headphones, 
   Calendar, 
   Play, 
-  Clock, 
+  Pause,
   ArrowRight, 
   CheckCircle,
-  Download
+  ExternalLink
 } from 'lucide-react';
 import { RADIO_STREAM, PODCAST_EPISODES, TELEVISION_SHOWS, WEBINARS } from '@/lib/data/multimedia';
 import { useRadio } from '@/context/RadioContext';
+import { parseVideoUrl, parsePodcastUrl, normalizeMediaUrl } from '@/lib/utils/videoEmbed';
 
 export default function MultimediaSection() {
   const [activeTab, setActiveTab] = useState('television');
-  const { isPlaying, togglePlay, playLiveRadio } = useRadio();
+  const [tvShows, setTvShows] = useState(TELEVISION_SHOWS);
+  const [selectedTv, setSelectedTv] = useState(TELEVISION_SHOWS[0]);
+  const [isTvPlaying, setIsTvPlaying] = useState(false);
+  const [podcasts, setPodcasts] = useState(PODCAST_EPISODES);
+  const [activePodcastEmbed, setActivePodcastEmbed] = useState(null);
+  const { isPlaying, currentTrack, togglePlay, playLiveRadio } = useRadio();
+
+  useEffect(() => {
+    let mounted = true;
+    const loadBroadcasts = async () => {
+      try {
+        const res = await fetch(`/api/broadcast-media?t=${Date.now()}`, { cache: 'no-store' });
+        const data = await res.json();
+        if (!mounted || !data?.success) return;
+        if (Array.isArray(data.tvChannels) && data.tvChannels.length > 0) {
+          setTvShows(data.tvChannels);
+          setSelectedTv((prev) => data.tvChannels.find((x) => x.id === prev?.id) || data.tvChannels[0]);
+        }
+        if (Array.isArray(data.podcastShows) && data.podcastShows.length > 0) {
+          setPodcasts(data.podcastShows);
+        }
+      } catch (_) {}
+    };
+    loadBroadcasts();
+    const handleUpdate = () => loadBroadcasts();
+    window.addEventListener('pisa_broadcast_media_updated', handleUpdate);
+    let bc = null;
+    if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+      bc = new BroadcastChannel('pisa_broadcast_media_channel');
+      bc.onmessage = () => loadBroadcasts();
+    }
+    return () => {
+      mounted = false;
+      window.removeEventListener('pisa_broadcast_media_updated', handleUpdate);
+      if (bc) bc.close();
+    };
+  }, []);
 
   return (
     <section className="py-10 sm:py-14 bg-slate-50 dark:bg-slate-900 border-y border-slate-200 dark:border-slate-800 relative transition-colors">
@@ -91,112 +128,189 @@ export default function MultimediaSection() {
         </div>
 
         {/* Tab 1: Television */}
-        {activeTab === 'television' && (
-          <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start animate-in fade-in duration-300">
-            <div className="lg:col-span-8 bg-white dark:bg-slate-850 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden shadow-md">
-              <div className="relative aspect-video w-full bg-slate-900 group">
-                <div className="w-full h-full bg-radial-[at_top_left] from-slate-900 via-slate-950 to-black p-6 sm:p-8 flex flex-col justify-between border-b border-amber-600/30 overflow-hidden select-none">
-                  <div className="absolute inset-0 bg-[linear-gradient(to_right,#eab3080c_1px,transparent_1px),linear-gradient(to_bottom,#eab3080c_1px,transparent_1px)] bg-[size:20px_20px] pointer-events-none"></div>
-                  
-                  <div className="relative z-10 flex items-center justify-between">
-                    <span className="px-3 py-1 rounded bg-red-600 text-white font-bold text-xs uppercase tracking-widest flex items-center gap-1.5 shadow-md">
-                      <span className="w-2 h-2 rounded-full bg-white animate-pulse"></span>
-                      PI-TV SATELLITE FEED
-                    </span>
-                    <span className="px-3 py-1 rounded bg-black/70 backdrop-blur-md text-white font-mono text-xs border border-white/10">
-                      1080P HD BROADCAST
-                    </span>
-                  </div>
+        {activeTab === 'television' && (() => {
+          const activeTv = selectedTv || tvShows[0] || {};
+          const rawTvUrl = activeTv.videoUrl || (/^https?:\/\//i.test(activeTv.joinLink || '') ? activeTv.joinLink : '');
+          const parsedTv = parseVideoUrl(rawTvUrl, { autoplay: isTvPlaying });
+          const extTvUrl = normalizeMediaUrl(
+            /^https?:\/\//i.test(activeTv.joinLink || '') ? activeTv.joinLink : activeTv.videoUrl
+          );
 
-                  <div className="relative z-10 text-center py-6 sm:py-8 my-auto">
-                    <div className="text-amber-500 font-mono text-[10px] sm:text-xs uppercase tracking-widest mb-1.5 flex items-center justify-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-                      <span>Public Intel Television</span>
-                    </div>
-                    <div className="text-base sm:text-xl md:text-2xl font-black tracking-wider uppercase font-mono text-white group-hover:text-amber-400 transition-colors drop-shadow-lg px-2">
-                      PUBLIC INTEL TELEVISION BROADCAST INCOMING
-                    </div>
-                    <p className="text-slate-400 text-[10px] sm:text-xs font-mono mt-2">
-                      STANDBY // BROADCAST SATELLITE DISPATCH
-                    </p>
-                  </div>
+          return (
+            <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start animate-in fade-in duration-300">
+              <div className="lg:col-span-8 bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden shadow-md">
+                <div className="relative aspect-video w-full bg-slate-900 group">
+                  {isTvPlaying && parsedTv && !parsedTv.isExternalLink ? (
+                    parsedTv.isEmbed ? (
+                      <iframe
+                        key={`${activeTv.id}-${parsedTv.src}`}
+                        src={parsedTv.src}
+                        title={activeTv.title || 'PI Television'}
+                        className="w-full h-full border-0"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        allowFullScreen
+                      />
+                    ) : (
+                      <video
+                        key={`${activeTv.id}-${parsedTv.src}`}
+                        src={parsedTv.src}
+                        controls
+                        autoPlay
+                        playsInline
+                        className="w-full h-full object-contain bg-black"
+                      />
+                    )
+                  ) : (
+                    <>
+                      {activeTv.thumbnail ? (
+                        <img
+                          src={activeTv.thumbnail}
+                          alt={activeTv.title || 'PI Television'}
+                          className="w-full h-full object-cover opacity-55"
+                        />
+                      ) : (
+                        <div className="w-full h-full bg-radial-[at_top_left] from-slate-900 via-slate-950 to-black" />
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/55" />
+                      <div className="absolute inset-0 bg-[linear-gradient(to_right,#eab3080c_1px,transparent_1px),linear-gradient(to_bottom,#eab3080c_1px,transparent_1px)] bg-[size:20px_20px] pointer-events-none" />
 
-                  <div className="relative z-10 flex items-center justify-between text-xs text-white border-t border-slate-800 pt-3">
-                    <span className="font-semibold text-amber-400 font-mono">CHANNEL 01 // CONTINENTAL DEFENSE</span>
-                    <span className="font-mono text-slate-400">TELEVISION WIRE</span>
-                  </div>
+                      <div className="absolute top-4 left-5 right-5 z-10 flex items-center justify-between">
+                        <span className="px-3 py-1 rounded bg-red-600 text-white font-bold text-xs uppercase tracking-widest flex items-center gap-1.5 shadow-md">
+                          <span className="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+                          {activeTv.status || 'PI-TV SATELLITE FEED'}
+                        </span>
+                        <span className="px-3 py-1 rounded bg-black/70 backdrop-blur-md text-white font-mono text-xs border border-white/10">
+                          1080P HD BROADCAST
+                        </span>
+                      </div>
+
+                      <div className="absolute inset-0 flex items-center justify-center z-20">
+                        {parsedTv?.isExternalLink || (!parsedTv && /^https?:\/\//i.test(extTvUrl)) ? (
+                          <a
+                            href={extTvUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-6 py-3 rounded-full bg-red-600 hover:bg-red-700 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-2xl border-2 border-white/80 transition-transform hover:scale-105"
+                          >
+                            <Play className="w-5 h-5 fill-white" />
+                            <span>Watch Broadcast</span>
+                            <ExternalLink className="w-4 h-4" />
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setIsTvPlaying(true)}
+                            className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-2xl pl-1 border-2 border-white/90 transition-transform hover:scale-110 cursor-pointer"
+                            aria-label={`Play ${activeTv.title}`}
+                          >
+                            <Play className="w-8 h-8 fill-white" />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="absolute bottom-4 left-5 right-5 z-10 flex items-center justify-between text-xs text-white border-t border-white/15 pt-2.5">
+                        <span className="font-semibold text-amber-400 font-mono truncate">{activeTv.platform || 'CHANNEL 01 // PI-TV'}</span>
+                        <span className="font-mono text-slate-300 shrink-0">{activeTv.duration || 'LIVE'}</span>
+                      </div>
+                    </>
+                  )}
                 </div>
 
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                  <div className="w-14 h-14 md:w-16 md:h-16 rounded-full bg-red-600/90 text-white flex items-center justify-center shadow-xl pl-1 border-2 border-white/80">
-                    <Play className="w-7 h-7 fill-white" />
+                <div className="p-6 md:p-8 space-y-3 bg-white dark:bg-slate-800/90">
+                  <h3 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-white font-serif">
+                    {activeTv.title}
+                  </h3>
+                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {activeTv.description}
+                  </p>
+                  <div className="pt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 dark:border-slate-700 text-xs">
+                    <span className="text-amber-800 dark:text-amber-400 font-bold">{activeTv.broadcastTime || activeTv.scheduledTime}</span>
+                    <div className="flex items-center gap-3">
+                      {/^https?:\/\//i.test(extTvUrl) && (
+                        <a
+                          href={extTvUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold"
+                        >
+                          <span>Open Video Link</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      )}
+                      <Link href="/television" className="text-slate-800 dark:text-slate-200 hover:text-amber-700 dark:hover:text-amber-400 font-bold flex items-center gap-1">
+                        <span>View All TV Bulletins</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              <div className="p-6 md:p-8 space-y-3 bg-white dark:bg-slate-800/90">
-                <h3 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-white font-serif">
-                  {TELEVISION_SHOWS[0].title}
-                </h3>
-                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {TELEVISION_SHOWS[0].description}
-                </p>
-                <div className="pt-4 flex items-center justify-between border-t border-slate-100 dark:border-slate-700 text-xs">
-                  <span className="text-amber-800 dark:text-amber-400 font-bold">{TELEVISION_SHOWS[0].broadcastTime}</span>
-                  <Link href="/television" className="text-slate-800 dark:text-slate-200 hover:text-amber-700 dark:hover:text-amber-400 font-bold flex items-center gap-1">
-                    <span>View All TV Bulletins</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              </div>
-            </div>
+              <div className="lg:col-span-4 space-y-4">
+                <h4 className="text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-400 pb-1">
+                  Recent Broadcast Investigations
+                </h4>
 
-            <div className="lg:col-span-4 space-y-4">
-              <h4 className="text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-400 pb-1">
-                Recent Broadcast Investigations
-              </h4>
-
-              {TELEVISION_SHOWS.slice(1).map((tv) => (
-                <div
-                  key={tv.id}
-                  className="p-4 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 hover:border-red-600 dark:hover:border-red-500 transition-all flex flex-col justify-between group shadow-xs"
-                >
-                  <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-radial-[at_top_left] from-slate-900 to-black border border-slate-800 mb-3 flex flex-col justify-between p-3 text-center select-none">
-                    <div className="flex items-center justify-between text-[8px] font-mono text-amber-400">
-                      <span className="flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
-                        PI-TV
-                      </span>
-                      <span className="text-slate-400">{tv.duration}</span>
-                    </div>
-                    <div className="my-auto py-1">
-                      <div className="text-[9.5px] font-black uppercase tracking-wider text-white font-mono leading-tight">
-                        PI-TV BROADCAST<br/>NEWS INCOMING
+                {tvShows.slice(0, 4).map((tv) => {
+                  const cardExtUrl = normalizeMediaUrl(
+                    /^https?:\/\//i.test(tv.joinLink || '') ? tv.joinLink : tv.videoUrl
+                  );
+                  const isCurrent = activeTv.id === tv.id;
+                  return (
+                    <div
+                      key={tv.id}
+                      onClick={() => {
+                        setSelectedTv(tv);
+                        setIsTvPlaying(true);
+                      }}
+                      className={`p-4 rounded-xl bg-white dark:bg-slate-800/90 border transition-all flex flex-col justify-between group shadow-xs cursor-pointer ${
+                        isCurrent
+                          ? 'border-red-600 ring-1 ring-red-500/30'
+                          : 'border-slate-200 dark:border-slate-700 hover:border-red-600 dark:hover:border-red-500'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-[10px] font-mono text-amber-700 dark:text-amber-400 mb-1.5">
+                        <span className="flex items-center gap-1 font-bold">
+                          <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
+                          {tv.status || 'PI-TV'}
+                        </span>
+                        <span className="text-slate-400">{tv.duration}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-bold uppercase text-amber-800 dark:text-amber-400 tracking-wider">
+                          {tv.category || tv.platform || 'Broadcast'}
+                        </span>
+                        <h5 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-red-700 dark:group-hover:text-red-400 transition-colors line-clamp-2 mt-1 font-serif">
+                          {tv.title}
+                        </h5>
+                      </div>
+                      <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                        <span className="text-red-700 dark:text-red-400 font-bold flex items-center gap-1">
+                          <Play className="w-3 h-3 fill-current" />
+                          <span>{isCurrent ? 'Selected' : 'Watch Episode'}</span>
+                        </span>
+                        {/^https?:\/\//i.test(cardExtUrl) ? (
+                          <a
+                            href={cardExtUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 text-slate-700 dark:text-slate-200 hover:text-red-600 font-bold"
+                          >
+                            <span>Open Link</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        ) : (
+                          <span>{tv.views || tv.scheduledTime}</span>
+                        )}
                       </div>
                     </div>
-                    <div className="text-[8px] font-mono text-slate-500 border-t border-slate-800 pt-1">
-                      BROADCAST EPISODE
-                    </div>
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-bold uppercase text-amber-800 dark:text-amber-400 tracking-wider">
-                      {tv.category}
-                    </span>
-                    <h5 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-red-700 dark:group-hover:text-red-400 transition-colors line-clamp-2 mt-1 font-serif">
-                      {tv.title}
-                    </h5>
-                  </div>
-                  <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                    <span>{tv.views}</span>
-                    <Link href="/television" className="text-red-700 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 font-bold">
-                      Watch Episode →
-                    </Link>
-                  </div>
-                </div>
-              ))}
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Tab 2: Radio */}
         {activeTab === 'radio' && (
@@ -279,65 +393,125 @@ export default function MultimediaSection() {
 
         {/* Tab 3: Podcasts */}
         {activeTab === 'podcasts' && (
-          <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 animate-in fade-in duration-300">
-            {PODCAST_EPISODES.map((ep) => (
-              <div
-                key={ep.id}
-                className="p-5 rounded-2xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 hover:border-amber-600 dark:hover:border-amber-500 transition-all flex flex-col justify-between shadow-xs hover:shadow-md group"
-              >
-                <div>
-                  <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-radial-[at_top_left] from-slate-900 to-black p-4 mb-4 flex flex-col justify-between border border-amber-600/30 select-none">
-                    <div className="flex items-center justify-between text-[9px] font-mono">
-                      <span className="px-2 py-0.5 rounded bg-amber-950/80 text-amber-400 border border-amber-500/30 font-bold">
-                        {ep.episodeNumber}
-                      </span>
-                      <span className="text-slate-400">{ep.duration}</span>
-                    </div>
-                    <div className="text-center my-auto py-2">
-                      <Headphones className="w-6 h-6 text-amber-500/80 mx-auto mb-2" />
-                      <div className="text-[10px] font-black uppercase tracking-wider text-white font-mono leading-tight">
-                        STRATEGIC PODCAST<br/>AUDIO INCOMING
-                      </div>
-                      <div className="text-[9px] font-mono text-slate-400 mt-1">AUDIO BRIEFING</div>
-                    </div>
-                    <div className="text-[8px] font-mono text-amber-500/80 text-center border-t border-slate-800 pt-1">
-                      STRATEGIC PODCAST
-                    </div>
-                  </div>
-
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    {ep.showName}
-                  </span>
-                  <h4 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-amber-800 dark:group-hover:text-amber-400 transition-colors line-clamp-2 mt-1 leading-snug font-serif">
-                    {ep.title}
-                  </h4>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 mt-2">
-                    {ep.description}
-                  </p>
-                </div>
-
-                <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between">
+          <div className="mt-8 space-y-6 animate-in fade-in duration-300">
+            {activePodcastEmbed && (
+              <div className="p-4 rounded-2xl bg-slate-950 border border-amber-500/40 space-y-3">
+                <div className="flex items-center justify-between text-xs text-white">
+                  <span className="font-bold text-amber-400">Now Playing: {activePodcastEmbed.ep.title}</span>
                   <button
-                    onClick={() => togglePlay({
-                      title: ep.title,
-                      subtitle: ep.showName,
-                      host: ep.host,
-                      url: ep.audioUrl,
-                      fallbackUrl: ep.audioUrl,
-                      isLiveStream: false
-                    })}
-                    className="p-2 rounded-full bg-amber-600 hover:bg-amber-700 text-white font-bold transition-transform hover:scale-110 shadow-xs"
-                    title="Play Episode"
+                    type="button"
+                    onClick={() => setActivePodcastEmbed(null)}
+                    className="px-2.5 py-1 rounded bg-white/10 hover:bg-red-600 text-white font-bold"
                   >
-                    <Play className="w-4 h-4 fill-white ml-0.5" />
+                    Close
                   </button>
-
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                    {ep.downloads} listens
-                  </span>
+                </div>
+                <div className={activePodcastEmbed.parsed.type === 'spotify' ? 'w-full h-[152px]' : 'relative aspect-video w-full rounded-xl overflow-hidden bg-black'}>
+                  <iframe
+                    src={activePodcastEmbed.parsed.src}
+                    title={activePodcastEmbed.ep.title}
+                    className="w-full h-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                  />
                 </div>
               </div>
-            ))}
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              {podcasts.map((ep) => {
+                const parsedPod = parsePodcastUrl(ep.audioUrl || ep.platformLink || ep.joinLink);
+                const extPodUrl = normalizeMediaUrl(ep.platformLink || ep.joinLink || ep.audioUrl);
+                const isEpPlaying =
+                  (isPlaying && (currentTrack?.url === parsedPod?.src || currentTrack?.title === ep.title)) ||
+                  activePodcastEmbed?.ep?.id === ep.id;
+
+                return (
+                  <div
+                    key={ep.id}
+                    className="p-5 rounded-2xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 hover:border-amber-600 dark:hover:border-amber-500 transition-all flex flex-col justify-between shadow-xs hover:shadow-md group"
+                  >
+                    <div>
+                      <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-radial-[at_top_left] from-slate-900 to-black mb-4 flex flex-col justify-between border border-amber-600/30 select-none">
+                        {ep.coverImage ? (
+                          <img src={ep.coverImage} alt={ep.title} className="w-full h-full object-cover opacity-80" />
+                        ) : (
+                          <div className="p-4 flex flex-col justify-between h-full">
+                            <div className="flex items-center justify-between text-[9px] font-mono">
+                              <span className="px-2 py-0.5 rounded bg-amber-950/80 text-amber-400 border border-amber-500/30 font-bold">
+                                {ep.episodeNumber || 'PODCAST'}
+                              </span>
+                              <span className="text-slate-400">{ep.duration}</span>
+                            </div>
+                            <div className="text-center my-auto py-2">
+                              <Headphones className="w-6 h-6 text-amber-500/80 mx-auto mb-2" />
+                              <div className="text-[10px] font-black uppercase tracking-wider text-white font-mono leading-tight">
+                                STRATEGIC PODCAST
+                              </div>
+                            </div>
+                            <div className="text-[8px] font-mono text-amber-500/80 text-center border-t border-slate-800 pt-1">
+                              AUDIO BRIEFING
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        {ep.showName}
+                      </span>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-amber-800 dark:group-hover:text-amber-400 transition-colors line-clamp-2 mt-1 leading-snug font-serif">
+                        {ep.title}
+                      </h4>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 mt-2">
+                        {ep.description || ep.summary}
+                      </p>
+                    </div>
+
+                    <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between gap-2">
+                      {parsedPod && !parsedPod.isExternalLink ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (parsedPod.isDirectAudio) {
+                              togglePlay({
+                                title: ep.title,
+                                subtitle: ep.showName || 'Public Intel Podcast',
+                                host: ep.host,
+                                url: parsedPod.src,
+                                fallbackUrl: parsedPod.src,
+                                isLiveStream: false
+                              });
+                            } else if (parsedPod.isEmbed) {
+                              setActivePodcastEmbed({ ep, parsed: parsedPod });
+                            }
+                          }}
+                          className="p-2 rounded-full bg-amber-600 hover:bg-amber-700 text-white font-bold transition-transform hover:scale-110 shadow-xs cursor-pointer"
+                          title={isEpPlaying ? 'Pause Episode' : 'Play Episode'}
+                        >
+                          {isEpPlaying ? <Pause className="w-4 h-4 fill-white" /> : <Play className="w-4 h-4 fill-white ml-0.5" />}
+                        </button>
+                      ) : null}
+
+                      {/^https?:\/\//i.test(extPodUrl) ? (
+                        <a
+                          href={extPodUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 dark:text-amber-400 hover:underline"
+                        >
+                          <span>Open Link</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      ) : (
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                          {ep.downloads || '1.2k+'} listens
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 

@@ -83,20 +83,35 @@ export default async function WomenInSecurityPage() {
                 className="rounded-3xl bg-white border border-slate-200 hover:border-amber-600 p-6 md:p-8 flex flex-col justify-between shadow-sm hover:shadow-md transition-all"
               >
                 <div className="space-y-5">
-                  <div className="flex items-start gap-4">
-                    <div className="w-16 h-16 rounded-full bg-slate-900 border-2 border-amber-600 flex items-center justify-center text-amber-500 shrink-0 shadow-md">
-                      <Shield className="w-8 h-8 text-amber-500" />
-                    </div>
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                  {/* Enlarged Profile Portrait Section */}
+                  <div className="relative h-64 sm:h-72 w-full rounded-2xl overflow-hidden bg-slate-900 border-2 border-amber-500/40 shadow-md">
+                    {(leader.imageUrl || leader.image) ? (
+                      <img
+                        src={leader.imageUrl || leader.image}
+                        alt={leader.name || 'Woman Leader'}
+                        className="w-full h-full object-cover object-top"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-amber-950 text-amber-400">
+                        <Shield className="w-16 h-16 mb-2 opacity-80" />
+                        <span className="text-xl font-black font-serif">
+                          {leader.name ? leader.name.charAt(0) : 'W'}
+                        </span>
+                      </div>
+                    )}
+                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-4">
+                      <span className="inline-block px-3 py-1 rounded-full bg-amber-600 text-white text-[10px] font-bold uppercase tracking-wider">
                         {leader.country} • {leader.specialization || 'Strategic Security'}
                       </span>
-                      <h3 className="text-lg md:text-xl font-bold text-slate-900 font-serif mt-0.5">
-                        {leader.name}
-                      </h3>
-                      <p className="text-xs text-slate-600">{leader.title || leader.titleAndRole}</p>
-                      <p className="text-xs text-slate-500 font-semibold">{leader.organization}</p>
                     </div>
+                  </div>
+
+                  <div>
+                    <h3 className="text-lg md:text-xl font-bold text-slate-900 font-serif">
+                      {leader.name}
+                    </h3>
+                    <p className="text-xs text-slate-600 font-medium mt-0.5">{leader.title || leader.titleAndRole}</p>
+                    <p className="text-xs text-slate-500 font-semibold">{leader.organization}</p>
                   </div>
 
                   {leader.featuredQuote && (

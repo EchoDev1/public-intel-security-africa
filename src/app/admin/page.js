@@ -77,6 +77,8 @@ import { ARTICLES } from '@/lib/data/articles';
 import { INITIAL_EYEWITNESS_REPORTS } from '@/lib/data/eyewitness';
 import { TELEVISION_SHOWS, PODCAST_EPISODES, WEBINARS, RADIO_STREAM } from '@/lib/data/multimedia';
 import { parseVideoUrl } from '@/lib/utils/videoEmbed';
+import MultiImageUploader from '@/components/MultiImageUploader';
+import AudioRecorderUploader from '@/components/AudioRecorderUploader';
 import { TRAINING_COURSES } from '@/lib/data/training';
 import { WOMEN_IN_SECURITY_PROFILES } from '@/lib/data/womenInSecurity';
 import { CONTINENTAL_THREAT_INDEX } from '@/lib/data/threatRadar';
@@ -180,6 +182,7 @@ export default function AdminDashboardPage() {
     authorName: 'Lady Dakore Ekpendu',
     authorRole: 'Executive Director & Chief Editor',
     coverImage: '',
+    galleryImages: [],
     coverCaption: 'Public Intel Security Africa field lens.',
     videoUrl: '',
     videoCaption: '',
@@ -1156,6 +1159,14 @@ export default function AdminDashboardPage() {
           podcastShows: podcasts || podcastShows
         })
       });
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('pisa_broadcast_media_updated'));
+        if ('BroadcastChannel' in window) {
+          const bc = new BroadcastChannel('pisa_broadcast_media_channel');
+          bc.postMessage({ updated: true });
+          bc.close();
+        }
+      }
     } catch (_) {}
   };
 
@@ -2922,7 +2933,8 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                   },
                   authorEmail: (user?.email || 'Ekpendudakore@gmail.com').toLowerCase(),
                   actorEmail: (user?.email || 'Ekpendudakore@gmail.com').toLowerCase(),
-                  coverImage: articlePhotoPreview || newArticle.coverImage || 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80',
+                  coverImage: articlePhotoPreview || newArticle.coverImage || (newArticle.galleryImages?.[0]) || 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80',
+                  galleryImages: newArticle.galleryImages || [],
                   coverCaption: newArticle.coverCaption || 'Public Intel Security Africa field lens.',
                   videoUrl: articleVideoPreview || newArticle.videoUrl || '',
                   videoCaption: newArticle.videoCaption || '',
@@ -2980,6 +2992,7 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                   authorName: 'Lady Dakore Ekpendu',
                   authorRole: 'Executive Director & Chief Editor',
                   coverImage: '',
+                  galleryImages: [],
                   coverCaption: 'Public Intel Security Africa field lens.',
                   videoUrl: '',
                   videoCaption: '',
@@ -3126,42 +3139,18 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                 </h4>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {/* 1. Cover Photo */}
-                  <div className="space-y-2 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                    <label className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1">
-                      <ImageIcon className="w-3.5 h-3.5 text-amber-600" />
-                      <span>Cover Photo (Image URL or File)</span>
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="https://... (Direct image link or upload below)"
-                      value={newArticle.coverImage}
-                      onChange={(e) => setNewArticle({ ...newArticle, coverImage: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-[11px]"
-                    />
-                    <label className="cursor-pointer block py-2 px-3 rounded-xl bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 text-amber-900 dark:text-amber-200 text-center font-bold border border-amber-300 dark:border-amber-700 transition-colors">
-                      <span>📁 Choose Photo from Device</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => handlePhotoUpload(e, setArticlePhotoPreview, null)}
-                      />
-                    </label>
-                    {articlePhotoPreview && (
-                      <div className="relative h-28 rounded-xl overflow-hidden border-2 border-amber-500">
-                        <img src={articlePhotoPreview} alt="Preview" className="w-full h-full object-cover" />
-                        <button
-                          type="button"
-                          onClick={() => setArticlePhotoPreview(null)}
-                          className="absolute top-1 right-1 p-1 rounded-full bg-black/70 text-white hover:bg-red-600 transition-colors"
-                          title="Remove photo"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
+                  {/* 1. Multi-Image Gallery (Up to 10 Photos) */}
+                  <MultiImageUploader
+                    coverImage={articlePhotoPreview || newArticle.coverImage}
+                    galleryImages={newArticle.galleryImages || []}
+                    onChangeCover={(url) => {
+                      setArticlePhotoPreview(url || null);
+                      setNewArticle((prev) => ({ ...prev, coverImage: url }));
+                    }}
+                    onChangeGallery={(imgs) => setNewArticle((prev) => ({ ...prev, galleryImages: imgs }))}
+                    maxImages={10}
+                    onNotify={showToast}
+                  />
 
                   {/* 2. Video Dispatch Attachment (Responsive Preview for YouTube, Shorts, Vimeo & MP4) */}
                   <div className="space-y-2 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
@@ -3244,44 +3233,16 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                     })()}
                   </div>
 
-                  {/* 3. Audio Briefing Attachment */}
-                  <div className="space-y-2 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                    <label className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1">
-                      <Headphones className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Audio Briefing (MP3 / Stream)</span>
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="https://publicintel.africa/audio/briefing.mp3"
-                      value={newArticle.audioUrl}
-                      onChange={(e) => setNewArticle({ ...newArticle, audioUrl: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-[11px]"
-                    />
-                    <label className="cursor-pointer block py-2 px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-emerald-900 dark:text-emerald-200 text-center font-bold border border-emerald-300 dark:border-emerald-700 transition-colors">
-                      <span>🎙️ Choose Audio from Device</span>
-                      <input
-                        type="file"
-                        accept="audio/*"
-                        className="hidden"
-                        onChange={(e) => handleAudioUpload(e, setArticleAudioPreview, (url) => setNewArticle(prev => ({ ...prev, audioUrl: url })))}
-                      />
-                    </label>
-                    {articleAudioPreview && (
-                      <div className="p-2 rounded-xl bg-slate-950 border border-emerald-500 flex flex-col gap-1">
-                        <div className="flex items-center justify-between text-[10px] text-emerald-400 font-mono">
-                          <span>Attached Audio Preview</span>
-                          <button
-                            type="button"
-                            onClick={() => setArticleAudioPreview(null)}
-                            className="text-red-400 hover:text-red-300 font-bold"
-                          >
-                            Remove
-                          </button>
-                        </div>
-                        <audio src={articleAudioPreview} controls className="w-full h-8" />
-                      </div>
-                    )}
-                  </div>
+                  {/* 3. Audio Briefing & Voice Recorder */}
+                  <AudioRecorderUploader
+                    audioUrl={articleAudioPreview || newArticle.audioUrl || ''}
+                    onChangeAudioUrl={(url) => {
+                      setArticleAudioPreview(url || null);
+                      setNewArticle((prev) => ({ ...prev, audioUrl: url }));
+                    }}
+                    label="Audio Briefing / Voice Recording"
+                    onNotify={showToast}
+                  />
                   <div className="space-y-2 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                     <label className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1">
                       <ExternalLink className="w-3.5 h-3.5 text-amber-600" />
@@ -4097,7 +4058,7 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                       <p className="text-[11px] text-slate-500 line-clamp-2">{pod.description || pod.summary || `Host: ${pod.host}`}</p>
                     </div>
                     <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                      <Link href={pod.audioUrl || '/podcasts'} target="_blank" className="text-indigo-600 font-bold hover:underline flex items-center gap-1">
+                      <Link href={pod.platformLink || pod.joinLink || pod.audioUrl || '/podcasts'} target="_blank" className="text-indigo-600 font-bold hover:underline flex items-center gap-1">
                         <span>Listen to Episode</span>
                         <ExternalLink className="w-3 h-3" />
                       </Link>
@@ -4531,12 +4492,12 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                 const imgSource = (typeof rawImg === 'string' && rawImg.trim().length > 0) ? rawImg.trim() : null;
                 return (
                   <div key={idx} className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3 shadow-2xs flex flex-col justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-14 h-14 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0 relative flex items-center justify-center">
+                    <div className="flex items-center gap-3.5">
+                      <div className="w-20 h-20 rounded-2xl overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0 relative flex items-center justify-center border-2 border-amber-500/40 shadow-sm">
                         {imgSource ? (
-                          <Image src={imgSource} alt={w.name || 'Profile'} fill className="object-cover" sizes="56px" />
+                          <img src={imgSource} alt={w.name || 'Profile'} className="w-full h-full object-cover object-top" />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center font-bold text-pink-600 bg-pink-100 dark:bg-pink-950/40 text-base">
+                          <div className="w-full h-full flex items-center justify-center font-bold text-pink-600 bg-pink-100 dark:bg-pink-950/40 text-xl">
                             {w.name ? w.name.charAt(0) : 'W'}
                           </div>
                         )}
@@ -6975,12 +6936,13 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
             <form onSubmit={(e) => {
               e.preventDefault();
               if (newMediaType === 'tv') {
+                const resolvedVideoUrl = mediaVideoPreview || newMediaItem.streamUrl || '';
                 const item = {
                   id: `tv-${Date.now()}`,
                   title: newMediaItem.title,
-                  platform: newMediaItem.platform,
-                  videoUrl: mediaVideoPreview || newMediaItem.streamUrl,
-                  joinLink: newMediaItem.joinLink || '/television',
+                  platform: newMediaItem.platform || 'PI-TV Broadcast',
+                  videoUrl: resolvedVideoUrl,
+                  joinLink: newMediaItem.joinLink || (/^https?:\/\//i.test(resolvedVideoUrl) ? resolvedVideoUrl : '/television'),
                   status: newMediaItem.status,
                   scheduledTime: newMediaItem.schedule || 'Live',
                   duration: newMediaItem.duration || '30 mins',
@@ -7007,6 +6969,7 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                 handleSaveBroadcastMedia(tvChannels, updatedRad, podcastShows);
                 showToast(`Radio Stream "${rad.title}" added!`);
               } else if (newMediaType === 'podcast') {
+                const resolvedAudioOrLink = mediaVideoPreview || newMediaItem.streamUrl || '';
                 const pod = {
                   id: `pod-${Date.now()}`,
                   title: newMediaItem.title,
@@ -7016,7 +6979,9 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                   guest: newMediaItem.description || 'Defense & Intelligence Analyst',
                   duration: newMediaItem.duration || '45 mins',
                   publishDate: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-                  audioUrl: newMediaItem.streamUrl,
+                  audioUrl: resolvedAudioOrLink,
+                  platformLink: newMediaItem.joinLink || (/^https?:\/\//i.test(resolvedAudioOrLink) ? resolvedAudioOrLink : ''),
+                  joinLink: newMediaItem.joinLink || '',
                   description: newMediaItem.description || ''
                 };
                 const updatedPod = [pod, ...podcastShows];
@@ -7024,6 +6989,19 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                 handleSaveBroadcastMedia(tvChannels, radioChannels, updatedPod);
                 showToast(`Podcast Episode "${pod.title}" added!`);
               }
+              setMediaVideoPreview(null);
+              setNewMediaItem({
+                title: '',
+                platform: 'YouTube Live',
+                streamUrl: '',
+                joinLink: '',
+                status: 'Live Now',
+                host: 'Lady Dakore Ekpendu',
+                schedule: '',
+                duration: '45 mins',
+                thumbnail: 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?auto=format&fit=crop&w=800&q=80',
+                description: ''
+              });
               setNewMediaModal(false);
             }} className="space-y-3 text-xs">
               
@@ -7104,14 +7082,14 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                 />
               </div>
 
-              {/* Upload video from gallery option */}
+              {/* Upload video or audio from device option */}
               <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 space-y-2">
-                <span className="font-bold text-blue-900 dark:text-blue-300 block">Or Upload Video from Gallery</span>
+                <span className="font-bold text-blue-900 dark:text-blue-300 block">Or Upload Video / Audio from Device</span>
                 <label className="cursor-pointer py-1.5 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-center block font-bold">
-                  <span>Upload Video from Gallery</span>
+                  <span>Upload Video / Audio File</span>
                   <input
                     type="file"
-                    accept="video/*"
+                    accept="video/*,audio/*"
                     className="hidden"
                     onChange={(e) => handleVideoUpload(e, setMediaVideoPreview, null)}
                   />
@@ -7337,6 +7315,19 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
               setWomenList(updated);
               handleSaveWomenInSecurity(updated);
               showToast(`Executive profile for "${w.name}" spotlighted!`);
+              setWomanPhotoPreview(null);
+              setWomanVideoPreview(null);
+              setNewWoman({
+                name: '',
+                titleAndRole: '',
+                organization: '',
+                country: '',
+                specialization: '',
+                featuredQuote: '',
+                bio: '',
+                imageUrl: '',
+                videoUrl: ''
+              });
               setNewWomanModal(false);
             }} className="space-y-3 text-xs">
               
@@ -7384,14 +7375,30 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
               </div>
 
               {/* Photo & Video Upload */}
-              <div className="grid grid-cols-2 gap-3 pt-2">
+              <div className="space-y-2 pt-2">
+                <label className="font-bold uppercase text-slate-700 dark:text-slate-300 block">Profile Portrait Image URL (or Upload Below)</label>
+                <input
+                  type="text"
+                  placeholder="https://... (Portrait photo URL)"
+                  value={newWoman.imageUrl || ''}
+                  onChange={(e) => setNewWoman({ ...newWoman, imageUrl: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-[11px]"
+                />
+                {(womanPhotoPreview || newWoman.imageUrl) && (
+                  <div className="relative h-40 w-full rounded-2xl overflow-hidden border-2 border-pink-500">
+                    <img src={womanPhotoPreview || newWoman.imageUrl} alt="Portrait Preview" className="w-full h-full object-cover object-top" />
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-1">
                 <label className="cursor-pointer py-2 px-3 rounded-xl bg-pink-50 dark:bg-pink-950 text-pink-900 dark:text-pink-200 text-center font-bold border border-pink-200">
                   <span>Upload Portrait Photo</span>
                   <input
                     type="file"
                     accept="image/*"
                     className="hidden"
-                    onChange={(e) => handlePhotoUpload(e, setWomanPhotoPreview, null)}
+                    onChange={(e) => handlePhotoUpload(e, setWomanPhotoPreview, (url) => setNewWoman((prev) => ({ ...prev, imageUrl: url })))}
                   />
                 </label>
 
@@ -7636,9 +7643,10 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                   ...editingArticle,
                   isEdit: true,
                   actorEmail: (user?.email || 'Ekpendudakore@gmail.com').toLowerCase(),
-                  coverImage: editArticlePhotoPreview || editingArticle.coverImage || 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80',
+                  coverImage: editArticlePhotoPreview || editingArticle.coverImage || (editingArticle.galleryImages?.[0]) || 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80',
+                  galleryImages: editingArticle.galleryImages || [],
                   videoUrl: editArticleVideoPreview || editingArticle.videoUrl || '',
-                  audioUrl: editArticleAudioPreview || editingArticle.audioUrl || '',
+                  audioUrl: editArticleAudioPreview !== null ? editArticleAudioPreview : (editingArticle.audioUrl || ''),
                   externalLink: editingArticle.externalLink || '',
                   categoryName: CATEGORIES.find(c => c.slug === editingArticle.categorySlug)?.name || editingArticle.categoryName || 'National Security'
                 };
@@ -7760,25 +7768,18 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
               </div>
 
               {/* Media URL and file upload */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <label className="font-bold text-slate-700 dark:text-slate-300">Cover Photo URL / File</label>
-                  <input
-                    type="text"
-                    value={editingArticle.coverImage || ''}
-                    onChange={(e) => setEditingArticle({ ...editingArticle, coverImage: e.target.value })}
-                    className="w-full px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-[11px]"
-                  />
-                  <label className="cursor-pointer block py-1.5 px-3 rounded-lg bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-200 text-center font-bold border border-amber-200">
-                    <span>📁 Replace Photo</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => handlePhotoUpload(e, setEditArticlePhotoPreview, null)}
-                    />
-                  </label>
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <MultiImageUploader
+                  coverImage={editArticlePhotoPreview || editingArticle.coverImage || ''}
+                  galleryImages={editingArticle.galleryImages || []}
+                  onChangeCover={(url) => {
+                    setEditArticlePhotoPreview(url || null);
+                    setEditingArticle((prev) => ({ ...prev, coverImage: url }));
+                  }}
+                  onChangeGallery={(imgs) => setEditingArticle((prev) => ({ ...prev, galleryImages: imgs }))}
+                  maxImages={10}
+                  onNotify={showToast}
+                />
 
                 <div className="space-y-1">
                   <label className="font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
@@ -7850,24 +7851,15 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                   })()}
                 </div>
 
-                <div className="space-y-1">
-                  <label className="font-bold text-slate-700 dark:text-slate-300">Audio Briefing URL</label>
-                  <input
-                    type="text"
-                    value={editingArticle.audioUrl || ''}
-                    onChange={(e) => setEditingArticle({ ...editingArticle, audioUrl: e.target.value })}
-                    className="w-full px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-[11px]"
-                  />
-                  <label className="cursor-pointer block py-1.5 px-3 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-900 dark:text-emerald-200 text-center font-bold border border-emerald-200 hover:bg-emerald-100 transition-colors">
-                    <span>🎙️ Replace Audio</span>
-                    <input
-                      type="file"
-                      accept="audio/*"
-                      className="hidden"
-                      onChange={(e) => handleAudioUpload(e, setEditArticleAudioPreview, (url) => setEditingArticle(prev => ({ ...prev, audioUrl: url })))}
-                    />
-                  </label>
-                </div>
+                <AudioRecorderUploader
+                  audioUrl={editArticleAudioPreview !== null ? editArticleAudioPreview : (editingArticle.audioUrl || '')}
+                  onChangeAudioUrl={(url) => {
+                    setEditArticleAudioPreview(url);
+                    setEditingArticle((prev) => ({ ...prev, audioUrl: url }));
+                  }}
+                  label="Audio Briefing / Voice Recording"
+                  onNotify={showToast}
+                />
                 <div className="space-y-1">
                   <label className="font-bold text-slate-700 dark:text-slate-300">Reference / External Link</label>
                   <input

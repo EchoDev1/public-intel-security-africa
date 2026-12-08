@@ -21,6 +21,7 @@ export const dynamic = 'force-dynamic';
 export const dynamicParams = true;
 export const revalidate = 0;
 import ArticleCard from '@/components/ArticleCard';
+import ArticleImageGallery from '@/components/ArticleImageGallery';
 import AudioArticlePlayer from './AudioArticlePlayer';
 import ArticleActions from './ArticleActions';
 import JsonLd from '@/components/seo/JsonLd';
@@ -325,56 +326,64 @@ export default async function ArticlePage({ params }) {
         </div>
       </header>
 
-      {/* Featured Cover Area: Real Photo or Incoming Tactical Card */}
+      {/* Featured Cover Area: Multi-Image Gallery or Incoming Tactical Card */}
       <div className="space-y-2">
-        {isRealArticle && article.coverImage ? (
-          <div className="relative aspect-[16/9] w-full rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-800 shadow-md">
-            <Image
-              src={article.coverImage}
-              alt={article.title}
-              fill
-              priority
-              unoptimized
-              className="object-cover"
-              sizes="(max-width: 1024px) 100vw, 960px"
-            />
-          </div>
-        ) : (
-          <div className="relative aspect-[16/9] w-full rounded-2xl overflow-hidden bg-radial-[at_top_left] from-slate-900 via-slate-950 to-black p-6 sm:p-12 flex flex-col justify-between border border-amber-600/40 shadow-xl select-none">
-            {/* Tactical Grid Background */}
-            <div className="absolute inset-0 bg-[linear-gradient(to_right,#eab3080c_1px,transparent_1px),linear-gradient(to_bottom,#eab3080c_1px,transparent_1px)] bg-[size:24px_24px] pointer-events-none"></div>
+        {(() => {
+          const rawGallery = Array.isArray(article.galleryImages) ? article.galleryImages : [];
+          const combinedImages = Array.from(
+            new Set([
+              ...(isRealArticle && article.coverImage ? [article.coverImage] : []),
+              ...rawGallery.filter((u) => typeof u === 'string' && u.trim() !== '')
+            ])
+          );
+          if (combinedImages.length > 0) {
+            return (
+              <ArticleImageGallery
+                images={combinedImages}
+                title={article.title}
+                caption={article.coverCaption}
+              />
+            );
+          }
+          return (
+            <>
+              <div className="relative aspect-[16/9] w-full rounded-2xl overflow-hidden bg-radial-[at_top_left] from-slate-900 via-slate-950 to-black p-6 sm:p-12 flex flex-col justify-between border border-amber-600/40 shadow-xl select-none">
+                {/* Tactical Grid Background */}
+                <div className="absolute inset-0 bg-[linear-gradient(to_right,#eab3080c_1px,transparent_1px),linear-gradient(to_bottom,#eab3080c_1px,transparent_1px)] bg-[size:24px_24px] pointer-events-none"></div>
 
-            <div className="relative z-10 flex items-center justify-between">
-              <span className="flex items-center gap-2 px-3 py-1 rounded-md text-xs font-mono tracking-widest text-amber-400 bg-amber-950/80 border border-amber-500/40">
-                <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-                <span>PUBLIC INTEL SECURITY AFRICA // STRATEGIC WIRE</span>
-              </span>
-              <Shield className="w-6 h-6 text-amber-500/80" />
-            </div>
+                <div className="relative z-10 flex items-center justify-between">
+                  <span className="flex items-center gap-2 px-3 py-1 rounded-md text-xs font-mono tracking-widest text-amber-400 bg-amber-950/80 border border-amber-500/40">
+                    <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span>PUBLIC INTEL SECURITY AFRICA // STRATEGIC WIRE</span>
+                  </span>
+                  <Shield className="w-6 h-6 text-amber-500/80" />
+                </div>
 
-            <div className="relative z-10 text-center py-8 sm:py-12 my-auto">
-              <div className="text-amber-400 font-mono text-xs sm:text-sm uppercase tracking-widest mb-2">
-                Official Declassified Intelligence Wire
+                <div className="relative z-10 text-center py-8 sm:py-12 my-auto">
+                  <div className="text-amber-400 font-mono text-xs sm:text-sm uppercase tracking-widest mb-2">
+                    Official Declassified Intelligence Wire
+                  </div>
+                  <div className="text-xl sm:text-3xl md:text-4xl font-black tracking-wider uppercase font-mono text-white drop-shadow-xl px-4">
+                    {getSectionIncomingTitle(article.categoryName || article.categorySlug, article)}
+                  </div>
+                  <p className="text-slate-400 text-xs sm:text-sm font-mono mt-3">
+                    COMMUNICATION STATUS: AWAITING FIELD DISPATCH & TELEMETRY
+                  </p>
+                </div>
+
+                <div className="relative z-10 flex items-center justify-between text-xs font-mono text-slate-400 border-t border-slate-800 pt-3">
+                  <span>CLASSIFICATION: CONFIDENTIAL / STRATEGIC MEDIA</span>
+                  <span className="text-amber-400 font-bold">PAN-AFRICAN SECURITY RADAR</span>
+                </div>
               </div>
-              <div className="text-xl sm:text-3xl md:text-4xl font-black tracking-wider uppercase font-mono text-white drop-shadow-xl px-4">
-                {getSectionIncomingTitle(article.categoryName || article.categorySlug, article)}
-              </div>
-              <p className="text-slate-400 text-xs sm:text-sm font-mono mt-3">
-                COMMUNICATION STATUS: AWAITING FIELD DISPATCH & TELEMETRY
-              </p>
-            </div>
-
-            <div className="relative z-10 flex items-center justify-between text-xs font-mono text-slate-400 border-t border-slate-800 pt-3">
-              <span>CLASSIFICATION: CONFIDENTIAL / STRATEGIC MEDIA</span>
-              <span className="text-amber-400 font-bold">PAN-AFRICAN SECURITY RADAR</span>
-            </div>
-          </div>
-        )}
-        {article.coverCaption && (
-          <p className="text-xs text-slate-500 dark:text-slate-400 italic px-2">
-            {article.coverCaption}
-          </p>
-        )}
+              {article.coverCaption && (
+                <p className="text-xs text-slate-500 dark:text-slate-400 italic px-2">
+                  {article.coverCaption}
+                </p>
+              )}
+            </>
+          );
+        })()}
       </div>
 
       {/* Video Dispatch Player (if video is provided) */}
@@ -442,52 +451,13 @@ export default async function ArticlePage({ params }) {
         );
       })()}
 
-      {/* Audio Briefing Player (if audio is provided) */}
-      {article.audioUrl && (() => {
-        const rawAudio = String(article.audioUrl).trim();
-        const normalizedAudio = /^(https?:\/\/|data:|blob:|\/)/i.test(rawAudio) ? rawAudio : `https://${rawAudio}`;
-        const isDirectAudio =
-          /\.(mp3|wav|ogg|m4a|aac|flac|webm)(\?.*)?$/i.test(normalizedAudio) ||
-          normalizedAudio.startsWith('data:audio/') ||
-          normalizedAudio.startsWith('blob:') ||
-          normalizedAudio.startsWith('/uploads/') ||
-          normalizedAudio.includes('/storage/v1/object/public/');
-
-        return (
-          <div className="p-4 sm:p-5 rounded-2xl bg-slate-950 border border-amber-500/40 space-y-2.5">
-            <div className="flex items-center justify-between gap-2 text-xs text-white">
-              <span className="flex items-center gap-2 font-bold uppercase tracking-wider text-amber-400">
-                <Headphones className="w-4 h-4 text-amber-400" />
-                <span>{article.audioCaption || 'Official Audio Briefing & Intercept'}</span>
-              </span>
-              <span className="text-[10px] font-mono text-slate-400">AUTHENTICATED DISPATCH</span>
-            </div>
-            {isDirectAudio ? (
-              <audio controls preload="metadata" src={normalizedAudio} className="w-full h-10 rounded-lg accent-amber-500">
-                Your browser does not support audio playback.
-              </audio>
-            ) : (
-              <audio controls preload="metadata" src={normalizedAudio} className="w-full h-10 rounded-lg accent-amber-500">
-                Your browser does not support audio playback.
-              </audio>
-            )}
-            <div className="flex justify-end">
-              <a
-                href={normalizedAudio}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-400 hover:text-amber-300"
-              >
-                <span>Open / Play Audio Link</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* Audio Narration & Actions Bar */}
-      <AudioArticlePlayer title={article.title} readTime={article.readTime} />
+      {/* Audio Briefing Player (instant playback of exact attached/recorded audio) */}
+      <AudioArticlePlayer
+        title={article.title}
+        readTime={article.readTime}
+        audioUrl={article.audioUrl}
+        audioCaption={article.audioCaption}
+      />
       <ArticleActions title={article.title} slug={article.slug} article={article} />
 
       {/* Executive Intelligence Findings & Key Takeaways Highlight Box */}

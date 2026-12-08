@@ -27,6 +27,8 @@ import { useRouter } from 'next/navigation';
 import { ARTICLES } from '@/lib/data/articles';
 import { CATEGORIES } from '@/lib/data/categories';
 import { useAuth } from '@/context/AuthContext';
+import MultiImageUploader from '@/components/MultiImageUploader';
+import AudioRecorderUploader from '@/components/AudioRecorderUploader';
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -46,6 +48,7 @@ export default function DashboardPage() {
     excerpt: '',
     content: '',
     coverImage: '',
+    galleryImages: [],
     videoUrl: '',
     audioUrl: '',
     externalLink: '',
@@ -278,7 +281,8 @@ export default function DashboardPage() {
         avatar: profile.avatar || user.avatar || '',
         email: user.email.toLowerCase()
       },
-      coverImage: journalistForm.coverImage || 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80',
+      coverImage: journalistForm.coverImage || (journalistForm.galleryImages?.[0]) || 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80',
+      galleryImages: journalistForm.galleryImages || [],
       coverCaption: 'Public Intel Security Africa Verified Dispatch.',
       videoUrl: journalistForm.videoUrl || '',
       audioUrl: journalistForm.audioUrl || '',
@@ -320,6 +324,7 @@ export default function DashboardPage() {
         excerpt: '',
         content: '',
         coverImage: '',
+        galleryImages: [],
         videoUrl: '',
         audioUrl: '',
         externalLink: '',
@@ -655,7 +660,7 @@ export default function DashboardPage() {
                           setEditingJournalistArticle(null);
                           setJournalistForm({
                             title: '', subtitle: '', categorySlug: CATEGORIES[0]?.slug || 'national-security',
-                            excerpt: '', content: '', coverImage: '', videoUrl: '', audioUrl: '', externalLink: '',
+                            excerpt: '', content: '', coverImage: '', galleryImages: [], videoUrl: '', audioUrl: '', externalLink: '',
                             region: 'West Africa', country: 'Nigeria'
                           });
                         }}
@@ -727,22 +732,13 @@ export default function DashboardPage() {
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className="space-y-1">
-                        <label className="font-bold uppercase text-slate-600 dark:text-slate-300">Cover Photo URL or Upload</label>
-                        <input
-                          type="text"
-                          value={journalistForm.coverImage}
-                          onChange={(e) => setJournalistForm(prev => ({ ...prev, coverImage: e.target.value }))}
-                          placeholder="https://... or upload below"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                        />
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={(e) => handleFileUpload(e.target.files?.[0], (url) => setJournalistForm(prev => ({ ...prev, coverImage: url })), true)}
-                          className="block w-full text-[11px] text-slate-500 pt-1"
-                        />
-                      </div>
+                      <MultiImageUploader
+                        coverImage={journalistForm.coverImage}
+                        galleryImages={journalistForm.galleryImages || []}
+                        onChangeCover={(url) => setJournalistForm((prev) => ({ ...prev, coverImage: url }))}
+                        onChangeGallery={(imgs) => setJournalistForm((prev) => ({ ...prev, galleryImages: imgs }))}
+                        maxImages={10}
+                      />
 
                       <div className="space-y-1">
                         <label className="font-bold uppercase text-slate-600 dark:text-slate-300">Reference / External Link</label>
@@ -772,22 +768,11 @@ export default function DashboardPage() {
                         />
                       </div>
 
-                      <div className="space-y-1">
-                        <label className="font-bold uppercase text-slate-600 dark:text-slate-300">Audio URL or Upload</label>
-                        <input
-                          type="text"
-                          value={journalistForm.audioUrl}
-                          onChange={(e) => setJournalistForm(prev => ({ ...prev, audioUrl: e.target.value }))}
-                          placeholder="MP3/audio URL or upload below"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                        />
-                        <input
-                          type="file"
-                          accept="audio/*"
-                          onChange={(e) => handleFileUpload(e.target.files?.[0], (url) => setJournalistForm(prev => ({ ...prev, audioUrl: url })))}
-                          className="block w-full text-[11px] text-slate-500 pt-1"
-                        />
-                      </div>
+                      <AudioRecorderUploader
+                        audioUrl={journalistForm.audioUrl}
+                        onChangeAudioUrl={(url) => setJournalistForm((prev) => ({ ...prev, audioUrl: url }))}
+                        label="Audio Briefing / Voice Recording"
+                      />
                     </div>
 
                     <button
@@ -831,6 +816,7 @@ export default function DashboardPage() {
                                   excerpt: art.excerpt || '',
                                   content: art.content || '',
                                   coverImage: art.coverImage || '',
+                                  galleryImages: Array.isArray(art.galleryImages) ? art.galleryImages : [],
                                   videoUrl: art.videoUrl || '',
                                   audioUrl: art.audioUrl || '',
                                   externalLink: art.externalLink || '',

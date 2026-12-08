@@ -486,7 +486,7 @@ export default function UserAuthModal() {
                   </label>
                   <button
                     type="button"
-                    onClick={() => alert('Password recovery link has been sent to your email.')}
+                    onClick={() => setSuccessMsg('Password recovery instructions have been sent to your registered email if an account exists.')}
                     className="text-[10.5px] text-amber-700 dark:text-amber-400 hover:underline"
                   >
                     Forgot password?

@@ -67,6 +67,7 @@ function mapSupabaseRow(item) {
     authorEmail: item.author_email || item.authorEmail || '',
     coverImage: item.cover_image || DEFAULT_COVER_IMAGE,
     coverCaption: item.cover_caption || 'Public Intel Security Africa field lens.',
+    galleryImages: Array.isArray(item.gallery_images) ? item.gallery_images : [],
     videoUrl: item.video_url || item.videoUrl || '',
     videoCaption: item.video_caption || item.videoCaption || '',
     audioUrl: item.audio_url || item.audioUrl || '',
@@ -198,6 +199,9 @@ async function enrichArticles(articles) {
     const merged = ext
       ? {
           ...art,
+          galleryImages: (Array.isArray(art.galleryImages) && art.galleryImages.length > 0)
+            ? art.galleryImages
+            : (Array.isArray(ext.galleryImages) ? ext.galleryImages : []),
           videoUrl: art.videoUrl || ext.videoUrl || '',
           videoCaption: art.videoCaption || ext.videoCaption || '',
           audioUrl: art.audioUrl || ext.audioUrl || '',
@@ -418,10 +422,15 @@ export async function saveRealArticle(article) {
       ? article.image.trim()
       : DEFAULT_COVER_IMAGE;
 
+  const normalizedGallery = Array.isArray(article.galleryImages)
+    ? Array.from(new Set(article.galleryImages.filter((u) => typeof u === 'string' && u.trim()).map((u) => u.trim())))
+    : [];
+
   const realArticle = {
     ...article,
     id: article.id || ('art-real-' + Date.now()),
     coverImage: safeCoverImage,
+    galleryImages: normalizedGallery,
     publishedAt: article.publishedAt || new Date().toISOString(),
     isRealUpload: true
   };
@@ -451,6 +460,7 @@ export async function saveRealArticle(article) {
     const nextExtras = {
       ...(extras && typeof extras === 'object' ? extras : {}),
       [realArticle.slug]: {
+        galleryImages: realArticle.galleryImages || [],
         videoUrl: realArticle.videoUrl || '',
         videoCaption: realArticle.videoCaption || '',
         audioUrl: realArticle.audioUrl || '',

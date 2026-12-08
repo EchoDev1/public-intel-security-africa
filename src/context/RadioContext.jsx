@@ -57,13 +57,21 @@ export function RadioProvider({ children }) {
     if (!audioRef.current) return;
 
     if (customTrack) {
+      const isSameTrack =
+        (customTrack.url && currentTrack?.url === customTrack.url) ||
+        (!customTrack.url && customTrack.title && currentTrack?.title === customTrack.title);
+      if (isSameTrack && isPlaying) {
+        audioRef.current.pause();
+        setIsPlaying(false);
+        return;
+      }
       setCurrentTrack(customTrack);
       setIsLoading(true);
       audioRef.current.src = customTrack.url || customTrack.fallbackUrl;
       audioRef.current.play()
         .then(() => setIsPlaying(true))
         .catch(() => {
-          if (customTrack.fallbackUrl) {
+          if (customTrack.fallbackUrl && customTrack.fallbackUrl !== customTrack.url) {
             audioRef.current.src = customTrack.fallbackUrl;
             audioRef.current.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
           } else {

@@ -8,21 +8,24 @@ import { WOMEN_IN_SECURITY } from '@/lib/data/womenInSecurity';
 export default function WomenInSecuritySpotlight() {
   const [leaders, setLeaders] = useState(WOMEN_IN_SECURITY);
 
-  const fetchProfiles = async () => {
-    try {
-      const res = await fetch('/api/women-in-security');
-      const data = await res.json();
-      if (data?.success && Array.isArray(data.profiles) && data.profiles.length > 0) {
-        setLeaders(data.profiles);
-      }
-    } catch (_) {}
-  };
-
   useEffect(() => {
+    let mounted = true;
+    const fetchProfiles = async () => {
+      try {
+        const res = await fetch('/api/women-in-security');
+        const data = await res.json();
+        if (mounted && data?.success && Array.isArray(data.profiles) && data.profiles.length > 0) {
+          setLeaders(data.profiles);
+        }
+      } catch (_) {}
+    };
     fetchProfiles();
     const handleUpdate = () => fetchProfiles();
     window.addEventListener('pisa_women_in_security_updated', handleUpdate);
-    return () => window.removeEventListener('pisa_women_in_security_updated', handleUpdate);
+    return () => {
+      mounted = false;
+      window.removeEventListener('pisa_women_in_security_updated', handleUpdate);
+    };
   }, []);
 
   const spotlightLeaders = leaders.slice(0, 3);
@@ -63,19 +66,37 @@ export default function WomenInSecuritySpotlight() {
             className="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-amber-600 dark:hover:border-amber-500 p-5 sm:p-6 flex flex-col justify-between shadow-xs hover:shadow-md transition-all duration-300 hover:-translate-y-1"
           >
             <div>
-              {/* Leader Avatar & Country */}
-              <div className="flex items-center gap-4 mb-5">
-                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-slate-900 border-2 border-amber-600 flex items-center justify-center text-amber-500 shrink-0 shadow-md">
-                  <Shield className="w-7 h-7 text-amber-500" />
+              {/* Enlarged Leader Profile Image Section */}
+              <div className="mb-5 space-y-3">
+                <div className="relative h-56 sm:h-64 w-full rounded-2xl overflow-hidden bg-slate-900 border-2 border-amber-500/40 shadow-md">
+                  {(leader.imageUrl || leader.image) ? (
+                    <img
+                      src={leader.imageUrl || leader.image}
+                      alt={leader.name || 'Woman Leader'}
+                      className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-amber-950 text-amber-400">
+                      <Shield className="w-14 h-14 mb-2 opacity-80" />
+                      <span className="text-lg font-black font-serif tracking-wider">
+                        {leader.name ? leader.name.charAt(0) : 'W'}
+                      </span>
+                    </div>
+                  )}
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-3.5 flex items-end justify-between">
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-bold uppercase tracking-wider shadow-xs">
+                      {leader.country}
+                    </span>
+                  </div>
                 </div>
+
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-400">
-                    {leader.country}
-                  </span>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors leading-snug font-serif">
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors leading-snug font-serif">
                     {leader.name}
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">{leader.organization || leader.titleAndRole}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1 font-medium mt-0.5">
+                    {leader.organization || leader.titleAndRole || leader.title}
+                  </p>
                 </div>
               </div>
 
