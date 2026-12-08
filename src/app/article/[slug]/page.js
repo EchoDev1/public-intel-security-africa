@@ -460,34 +460,6 @@ export default async function ArticlePage({ params }) {
       />
       <ArticleActions title={article.title} slug={article.slug} article={article} />
 
-      {/* Executive Intelligence Findings & Key Takeaways Highlight Box (only when distinct from excerpt brief) */}
-      {(() => {
-        const excerptNorm = String(article.excerpt || '').trim().toLowerCase();
-        const distinctTakeaways = (Array.isArray(article.keyTakeaways) ? article.keyTakeaways : []).filter(
-          (point) => {
-            const p = String(point || '').trim();
-            return p.length > 0 && p.toLowerCase() !== excerptNorm;
-          }
-        );
-        if (distinctTakeaways.length === 0) return null;
-        return (
-          <div className="p-6 rounded-2xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 space-y-3 shadow-xs">
-            <h4 className="text-xs font-black uppercase tracking-widest text-amber-900 dark:text-amber-400 flex items-center gap-2">
-              <Shield className="w-4 h-4 text-amber-700 dark:text-amber-400" />
-              <span>Executive Intelligence Findings &amp; Strategic Takeaways</span>
-            </h4>
-            <ul className="space-y-2.5 text-sm text-slate-800 dark:text-slate-200">
-              {distinctTakeaways.map((point, index) => (
-                <li key={index} className="flex items-start gap-3">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
-                  <span className="leading-relaxed font-medium">{point}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        );
-      })()}
-
       {/* Main Investigative Content Body */}
       <div className="prose dark:prose-invert max-w-none space-y-6 text-slate-800 dark:text-slate-200 text-base md:text-lg leading-relaxed font-sans border-b border-slate-200 dark:border-slate-800 pb-10">
         <div className="whitespace-pre-line">
