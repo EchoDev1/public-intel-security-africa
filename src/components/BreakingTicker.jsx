@@ -10,41 +10,42 @@ export default function BreakingTicker() {
   const [currentAlertIndex, setCurrentAlertIndex] = useState(0);
   const [enabled, setEnabled] = useState(true);
 
-  const fetchTickerData = async () => {
-    try {
-      const [threatRes, headerRes] = await Promise.all([
-        fetch('/api/threat-matrix').catch(() => null),
-        fetch('/api/platform-config?section=header').catch(() => null)
-      ]);
-
-      let loadedAlerts = [...BREAKING_ALERTS];
-
-      if (threatRes && threatRes.ok) {
-        const d = await threatRes.json();
-        if (d?.success && Array.isArray(d.breakingAlerts) && d.breakingAlerts.length > 0) {
-          loadedAlerts = d.breakingAlerts;
-        }
-      }
-
-      if (headerRes && headerRes.ok) {
-        const h = await headerRes.json();
-        if (h?.success && h?.headerSettings) {
-          if (h.headerSettings.showBreakingTicker === false) {
-            setEnabled(false);
-          } else {
-            setEnabled(true);
-          }
-          if (h.headerSettings.breakingTickerText && h.headerSettings.breakingTickerText.trim()) {
-            loadedAlerts = [h.headerSettings.breakingTickerText.trim(), ...loadedAlerts.filter(a => a !== h.headerSettings.breakingTickerText.trim())];
-          }
-        }
-      }
-
-      setAlerts(loadedAlerts);
-    } catch (_) {}
-  };
-
   useEffect(() => {
+    let active = true;
+    const fetchTickerData = async () => {
+      try {
+        const [threatRes, headerRes] = await Promise.all([
+          fetch('/api/threat-matrix').catch(() => null),
+          fetch('/api/platform-config?section=header').catch(() => null)
+        ]);
+
+        let loadedAlerts = [...BREAKING_ALERTS];
+
+        if (threatRes && threatRes.ok) {
+          const d = await threatRes.json();
+          if (d?.success && Array.isArray(d.breakingAlerts) && d.breakingAlerts.length > 0) {
+            loadedAlerts = d.breakingAlerts;
+          }
+        }
+
+        if (headerRes && headerRes.ok) {
+          const h = await headerRes.json();
+          if (active && h?.success && h?.headerSettings) {
+            if (h.headerSettings.showBreakingTicker === false) {
+              setEnabled(false);
+            } else {
+              setEnabled(true);
+            }
+            if (h.headerSettings.breakingTickerText && h.headerSettings.breakingTickerText.trim()) {
+              loadedAlerts = [h.headerSettings.breakingTickerText.trim(), ...loadedAlerts.filter(a => a !== h.headerSettings.breakingTickerText.trim())];
+            }
+          }
+        }
+
+        if (active) setAlerts(loadedAlerts);
+      } catch (_) {}
+    };
+
     fetchTickerData();
 
     const handleHeaderUpdate = (e) => {
@@ -63,7 +64,10 @@ export default function BreakingTicker() {
     };
 
     window.addEventListener('pisa_header_updated', handleHeaderUpdate);
-    return () => window.removeEventListener('pisa_header_updated', handleHeaderUpdate);
+    return () => {
+      active = false;
+      window.removeEventListener('pisa_header_updated', handleHeaderUpdate);
+    };
   }, []);
 
   useEffect(() => {

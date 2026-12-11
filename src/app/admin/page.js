@@ -803,14 +803,16 @@ export default function AdminDashboardPage() {
   });
 
   useEffect(() => {
-    if (user?.email) {
+    if (!user?.email) return;
+    const rafId = requestAnimationFrame(() => {
       setAdminProfileForm({
         displayName: user.displayName || 'Lady Dakore',
         fullName: user.fullName || 'Lady Dakore Ekpendu',
         bio: user.bio || 'Executive Director & Chief Editor',
         avatar: user.avatar || ''
       });
-    }
+    });
+    return () => cancelAnimationFrame(rafId);
   }, [user]);
 
   const fetchRegisteredUsers = async () => {
@@ -824,8 +826,11 @@ export default function AdminDashboardPage() {
   };
 
   useEffect(() => {
-    fetchRegisteredUsers();
-    refreshUserProfile?.();
+    const rafId = requestAnimationFrame(() => {
+      fetchRegisteredUsers();
+      refreshUserProfile?.();
+    });
+    return () => cancelAnimationFrame(rafId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [newTeamModal, setNewTeamModal] = useState(false);
@@ -1324,15 +1329,17 @@ export default function AdminDashboardPage() {
   };
 
   useEffect(() => {
-    fetchLiveArticles();
-    fetchThreatMatrix();
-    fetchPartnerships();
-    fetchTraining();
-    fetchBroadcastMedia();
-    fetchWebinars();
-    fetchWomenInSecurity();
-    fetchPlatformConfig();
-    fetchNewsletter();
+    const rafId = requestAnimationFrame(() => {
+      fetchLiveArticles();
+      fetchThreatMatrix();
+      fetchPartnerships();
+      fetchTraining();
+      fetchBroadcastMedia();
+      fetchWebinars();
+      fetchWomenInSecurity();
+      fetchPlatformConfig();
+      fetchNewsletter();
+    });
 
     const handleInquiries = () => fetchPartnerships();
     const handleTrainingUpdate = () => fetchTraining();
@@ -1340,6 +1347,7 @@ export default function AdminDashboardPage() {
     window.addEventListener('pisa_training_updated', handleTrainingUpdate);
 
     return () => {
+      cancelAnimationFrame(rafId);
       window.removeEventListener('pisa_inquiries_updated', handleInquiries);
       window.removeEventListener('pisa_training_updated', handleTrainingUpdate);
     };

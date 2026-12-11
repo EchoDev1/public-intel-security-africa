@@ -1,6 +1,10 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useSyncExternalStore } from 'react';
+
+const emptySubscribe = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
 
 const ThemeContext = createContext({
   theme: 'light',
@@ -12,15 +16,13 @@ const ThemeContext = createContext({
 
 export function ThemeProvider({ children }) {
   const [theme, setThemeState] = useState('light');
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(emptySubscribe, getClientSnapshot, getServerSnapshot);
 
   useEffect(() => {
-    setMounted(true);
     try {
       // White background (light mode) is always the initial primary background when opening the website
       localStorage.removeItem('pi-theme');
       document.documentElement.classList.remove('dark');
-      setThemeState('light');
     } catch (_) {}
   }, []);
 

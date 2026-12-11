@@ -112,13 +112,14 @@ export async function POST(request) {
     }
 
     // 3. Reader Public Subscription
-    if (!email) {
-      return NextResponse.json({ error: 'Email address required' }, { status: 400 });
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return NextResponse.json({ error: 'Valid email address required' }, { status: 400 });
     }
 
     const newSubRecord = {
       id: `sub-${Date.now()}`,
-      email,
+      email: cleanEmail,
       tier: 'Executive Daily Brief',
       subscribedAt: new Date().toISOString().split('T')[0],
       status: 'Active'
@@ -129,7 +130,7 @@ export async function POST(request) {
         const supabase = createServerSupabaseClient();
         await supabase.from('newsletter_subscribers').insert([
           {
-            email,
+            email: cleanEmail,
             subscriber_tier: 'Executive Daily Brief',
             interests: topics || ['National Security', 'Maritime', 'Cybersecurity', 'Geopolitics'],
           }
@@ -142,7 +143,7 @@ export async function POST(request) {
     // Keep cached list updated
     try {
       const current = await getContent('newsletter_subscribers', DEFAULT_SUBSCRIBERS);
-      const updated = [newSubRecord, ...(Array.isArray(current) ? current.filter(s => s.email !== email) : [])];
+      const updated = [newSubRecord, ...(Array.isArray(current) ? current.filter(s => s.email !== cleanEmail) : [])];
       await saveContent('newsletter_subscribers', updated, { name: 'Registered Intel Subscribers' });
     } catch (_) {}
 
@@ -150,7 +151,7 @@ export async function POST(request) {
     if (process.env.RESEND_API_KEY) {
       try {
         await sendEmail({
-          to: email,
+          to: cleanEmail,
           subject: 'Confirmed: The 0600 Hours Continental Intelligence Briefing',
           html: `
             <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #0f172a;">

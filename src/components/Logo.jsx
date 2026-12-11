@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useTheme } from '@/context/ThemeContext';
 
 export default function Logo({ 
@@ -30,42 +31,42 @@ export default function Logo({
       <div className="relative inline-flex items-center">
         {isExplicitDark ? (
           /* Permanently Dark Surfaces (e.g., Global Footer) */
-          <img
+          <Image
             src="/images/logo/logo-dark.png"
             alt="Public Intel Security Africa"
+            width={1198}
+            height={282}
+            priority
             className={`${logoHeights[size]} w-auto object-contain transition-transform duration-200 group-hover:scale-[1.01]`}
-            loading="eager"
-            fetchPriority="high"
-            decoding="sync"
           />
         ) : isExplicitLight ? (
           /* Permanently Light / White Surfaces */
-          <img
+          <Image
             src="/images/logo/logo-light.png"
             alt="Public Intel Security Africa"
+            width={1198}
+            height={282}
+            priority
             className={`${logoHeights[size]} w-auto object-contain transition-transform duration-200 group-hover:scale-[1.01]`}
-            loading="eager"
-            fetchPriority="high"
-            decoding="sync"
           />
         ) : (
           /* Responsive to Theme — Pure CSS class toggling prevents any hydration or state-lag glitch */
           <>
-            <img
+            <Image
               src="/images/logo/logo-light.png"
               alt="Public Intel Security Africa"
+              width={1198}
+              height={282}
+              priority
               className={`${logoHeights[size]} w-auto object-contain block dark:hidden transition-transform duration-200 group-hover:scale-[1.01]`}
-              loading="eager"
-              fetchPriority="high"
-              decoding="sync"
             />
-            <img
+            <Image
               src="/images/logo/logo-dark.png"
               alt="Public Intel Security Africa"
+              width={1198}
+              height={282}
+              priority
               className={`${logoHeights[size]} w-auto object-contain hidden dark:block transition-transform duration-200 group-hover:scale-[1.01]`}
-              loading="eager"
-              fetchPriority="high"
-              decoding="sync"
             />
           </>
         )}

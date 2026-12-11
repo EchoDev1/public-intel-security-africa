@@ -33,40 +33,41 @@ export default function Footer() {
   const [bureauContacts, setBureauContacts] = useState([]);
   const [socialLinks, setSocialLinks] = useState(INITIAL_SOCIAL_LINKS);
 
-  const fetchFooterData = async () => {
-    try {
-      const [platformRes, partnerRes] = await Promise.all([
-        fetch('/api/platform-config').catch(() => null),
-        fetch('/api/partnerships').catch(() => null)
-      ]);
-
-      if (platformRes && platformRes.ok) {
-        const pData = await platformRes.json();
-        if (pData?.success) {
-          if (pData.footerSettings) setFooterSettings(prev => ({ ...prev, ...pData.footerSettings }));
-          if (Array.isArray(pData.socialLinks) && pData.socialLinks.length > 0) {
-            setSocialLinks(pData.socialLinks.filter(s => s.status !== 'Inactive'));
-          }
-        }
-      }
-
-      if (partnerRes && partnerRes.ok) {
-        const partData = await partnerRes.json();
-        if (partData?.success) {
-          const list = Array.isArray(partData.bureauContacts)
-            ? partData.bureauContacts
-            : Array.isArray(partData.bureaus)
-              ? partData.bureaus
-              : null;
-          if (list !== null) {
-            setBureauContacts(list);
-          }
-        }
-      }
-    } catch (_) {}
-  };
-
   useEffect(() => {
+    let active = true;
+    const fetchFooterData = async () => {
+      try {
+        const [platformRes, partnerRes] = await Promise.all([
+          fetch('/api/platform-config').catch(() => null),
+          fetch('/api/partnerships').catch(() => null)
+        ]);
+
+        if (active && platformRes && platformRes.ok) {
+          const pData = await platformRes.json();
+          if (active && pData?.success) {
+            if (pData.footerSettings) setFooterSettings(prev => ({ ...prev, ...pData.footerSettings }));
+            if (Array.isArray(pData.socialLinks) && pData.socialLinks.length > 0) {
+              setSocialLinks(pData.socialLinks.filter(s => s.status !== 'Inactive'));
+            }
+          }
+        }
+
+        if (active && partnerRes && partnerRes.ok) {
+          const partData = await partnerRes.json();
+          if (active && partData?.success) {
+            const list = Array.isArray(partData.bureauContacts)
+              ? partData.bureauContacts
+              : Array.isArray(partData.bureaus)
+                ? partData.bureaus
+                : null;
+            if (list !== null) {
+              setBureauContacts(list);
+            }
+          }
+        }
+      } catch (_) {}
+    };
+
     fetchFooterData();
 
     const handleFooterUpdate = (e) => {
@@ -90,6 +91,7 @@ export default function Footer() {
     window.addEventListener('pisa_social_links_updated', handleSocialsUpdate);
 
     return () => {
+      active = false;
       window.removeEventListener('pisa_footer_updated', handleFooterUpdate);
       window.removeEventListener('pisa_bureau_contacts_updated', handleBureauUpdate);
       window.removeEventListener('pisa_social_links_updated', handleSocialsUpdate);

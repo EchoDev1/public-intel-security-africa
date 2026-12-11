@@ -7,14 +7,12 @@ import { useAuth } from '@/context/AuthContext';
 export default function ArticleActions({ title, slug, article }) {
   const { user, isLoggedIn, openAuthModal } = useAuth();
   const [copied, setCopied] = useState(false);
-  const [bookmarked, setBookmarked] = useState(false);
+  const [savedState, setSavedState] = useState(false);
+  const bookmarked = Boolean(user?.email && savedState);
 
   // Sync bookmark state with per-user localStorage
   useEffect(() => {
-    if (!user?.email) {
-      setBookmarked(false);
-      return;
-    }
+    if (!user?.email) return;
 
     const checkSaved = () => {
       try {
@@ -23,18 +21,21 @@ export default function ArticleActions({ title, slug, article }) {
         if (stored) {
           const list = JSON.parse(stored);
           const isSaved = list.some(item => (article?.id && item.id === article.id) || item.slug === slug);
-          setBookmarked(isSaved);
+          setSavedState(isSaved);
         } else {
-          setBookmarked(false);
+          setSavedState(false);
         }
       } catch (_) {
-        setBookmarked(false);
+        setSavedState(false);
       }
     };
 
-    checkSaved();
+    const id = requestAnimationFrame(checkSaved);
     window.addEventListener('pi_saved_articles_updated', checkSaved);
-    return () => window.removeEventListener('pi_saved_articles_updated', checkSaved);
+    return () => {
+      cancelAnimationFrame(id);
+      window.removeEventListener('pi_saved_articles_updated', checkSaved);
+    };
   }, [user?.email, slug, article?.id]);
 
   const handleShare = () => {
@@ -86,7 +87,7 @@ export default function ArticleActions({ title, slug, article }) {
       }
 
       localStorage.setItem(userKey, JSON.stringify(updatedList));
-      setBookmarked(!isSaved);
+      setSavedState(!isSaved);
       window.dispatchEvent(new Event('pi_saved_articles_updated'));
     } catch (_) {}
   };

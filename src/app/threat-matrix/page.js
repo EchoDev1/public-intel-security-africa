@@ -17,19 +17,22 @@ export default function ThreatMatrixPage() {
   useEffect(() => {
     let isMounted = true;
 
-    // Check localStorage cache first for immediate hydration
-    try {
-      const cached = localStorage.getItem('pisa_threat_matrix');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (parsed?.sectors?.length > 0) {
-          setSectors(parsed.sectors);
-          if (parsed.continentalThreatLevel) setContinentalLevel(parsed.continentalThreatLevel);
-        }
-      }
-    } catch (_) {}
-
     const fetchMatrix = async () => {
+      // Check localStorage cache first for immediate hydration
+      try {
+        const cached = localStorage.getItem('pisa_threat_matrix');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed?.sectors?.length > 0) {
+            await Promise.resolve();
+            if (isMounted) {
+              setSectors(parsed.sectors);
+              if (parsed.continentalThreatLevel) setContinentalLevel(parsed.continentalThreatLevel);
+            }
+          }
+        }
+      } catch (_) {}
+
       try {
         const res = await fetch(`/api/threat-matrix?t=${Date.now()}`, { cache: 'no-store' });
         const data = await res.json();

@@ -6,6 +6,7 @@ import { Mail, ShieldCheck, CheckCircle2, Send, Lock } from 'lucide-react';
 export default function NewsletterSection() {
   const [email, setEmail] = useState('');
   const [isSubscribed, setIsSubscribed] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [settings, setSettings] = useState({
     headline: 'Essential Strategic Intelligence, Delivered Before the Markets Open',
@@ -13,20 +14,21 @@ export default function NewsletterSection() {
     ctaText: 'Subscribe to Wire'
   });
 
-  const fetchSettings = async () => {
-    try {
-      const res = await fetch('/api/newsletter');
-      const data = await res.json();
-      if (data?.success && data?.settings) {
-        setSettings(prev => ({
-          ...prev,
-          ...data.settings
-        }));
-      }
-    } catch (_) {}
-  };
-
   useEffect(() => {
+    let active = true;
+    const fetchSettings = async () => {
+      try {
+        const res = await fetch('/api/newsletter');
+        const data = await res.json();
+        if (active && data?.success && data?.settings) {
+          setSettings(prev => ({
+            ...prev,
+            ...data.settings
+          }));
+        }
+      } catch (_) {}
+    };
+
     fetchSettings();
     const handleUpdate = (e) => {
       if (e?.detail) {
@@ -36,7 +38,10 @@ export default function NewsletterSection() {
       }
     };
     window.addEventListener('pisa_newsletter_settings_updated', handleUpdate);
-    return () => window.removeEventListener('pisa_newsletter_settings_updated', handleUpdate);
+    return () => {
+      active = false;
+      window.removeEventListener('pisa_newsletter_settings_updated', handleUpdate);
+    };
   }, []);
 
   const handleSubmit = async (e) => {
@@ -44,17 +49,24 @@ export default function NewsletterSection() {
     if (!email) return;
 
     setLoading(true);
+    setErrorMsg('');
     try {
-      await fetch('/api/newsletter', {
+      const res = await fetch('/api/newsletter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email })
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data?.error) {
+        setErrorMsg(data?.error || 'Unable to subscribe right now. Please check your email and try again.');
+        return;
+      }
+      setIsSubscribed(true);
     } catch (err) {
-      console.warn('Newsletter submission fallback:', err);
+      console.warn('Newsletter submission error:', err);
+      setErrorMsg('Network error. Please try again when connected.');
     } finally {
       setLoading(false);
-      setIsSubscribed(true);
     }
   };
 
@@ -127,6 +139,11 @@ export default function NewsletterSection() {
                     <Send className="w-4 h-4" />
                     <span>{loading ? 'Registering Dispatch...' : (settings.ctaText || 'Subscribe to Strategic Briefing')}</span>
                   </button>
+                  {errorMsg && (
+                    <p role="alert" className="text-xs text-red-600 dark:text-red-400 text-center font-medium">
+                      {errorMsg}
+                    </p>
+                  )}
                   <p className="text-[10px] text-slate-400 dark:text-slate-500 text-center">
                     Protected by Plugins Media zero-compromise confidentiality protocols.
                   </p>

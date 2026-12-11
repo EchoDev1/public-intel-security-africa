@@ -82,7 +82,8 @@ export default function DashboardPage() {
   });
 
   useEffect(() => {
-    if (user?.email) {
+    if (!user?.email) return;
+    const rafId = requestAnimationFrame(() => {
       let bio = user.bio || 'No bio added yet.';
       let displayName = user.displayName || user.fullName || 'Reader Member';
       let avatar = user.avatar || '';
@@ -104,7 +105,8 @@ export default function DashboardPage() {
         bio,
         avatar
       });
-    }
+    });
+    return () => cancelAnimationFrame(rafId);
   }, [user]);
 
   const fetchMyArticles = async () => {
@@ -126,7 +128,8 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (user?.role === 'journalist' && user?.email) {
-      fetchMyArticles();
+      const rafId = requestAnimationFrame(() => fetchMyArticles());
+      return () => cancelAnimationFrame(rafId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.role, user?.email]);
@@ -171,9 +174,12 @@ export default function DashboardPage() {
       }
     };
 
-    loadSaved();
+    const rafId = requestAnimationFrame(loadSaved);
     window.addEventListener('pi_saved_articles_updated', loadSaved);
-    return () => window.removeEventListener('pi_saved_articles_updated', loadSaved);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('pi_saved_articles_updated', loadSaved);
+    };
   }, [user?.email]);
 
   // Clean, per-user Notifications
@@ -181,25 +187,28 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!user?.email) return;
-    try {
-      const notifKey = `pi_notifications_${user.email.toLowerCase()}`;
-      const stored = localStorage.getItem(notifKey);
-      if (stored) {
-        setNotifications(JSON.parse(stored));
-      } else {
-        const initial = [
-          {
-            id: 'notif-welcome',
-            title: 'Reader Account Verified',
-            message: `Welcome to Public Intel Security Africa, ${user.displayName || user.fullName || 'Reader'}. Your verified access to 25 continental defense verticals is now active.`,
-            time: 'Active',
-            read: false
-          }
-        ];
-        setNotifications(initial);
-        localStorage.setItem(notifKey, JSON.stringify(initial));
-      }
-    } catch (_) {}
+    const rafId = requestAnimationFrame(() => {
+      try {
+        const notifKey = `pi_notifications_${user.email.toLowerCase()}`;
+        const stored = localStorage.getItem(notifKey);
+        if (stored) {
+          setNotifications(JSON.parse(stored));
+        } else {
+          const initial = [
+            {
+              id: 'notif-welcome',
+              title: 'Reader Account Verified',
+              message: `Welcome to Public Intel Security Africa, ${user.displayName || user.fullName || 'Reader'}. Your verified access to 25 continental defense verticals is now active.`,
+              time: 'Active',
+              read: false
+            }
+          ];
+          setNotifications(initial);
+          localStorage.setItem(notifKey, JSON.stringify(initial));
+        }
+      } catch (_) {}
+    });
+    return () => cancelAnimationFrame(rafId);
   }, [user?.email, user?.displayName, user?.fullName]);
 
   const removeSaved = (id, e) => {

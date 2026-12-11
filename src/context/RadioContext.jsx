@@ -21,11 +21,17 @@ export function RadioProvider({ children }) {
   const [isPlayerVisible, setIsPlayerVisible] = useState(true);
 
   const audioRef = useRef(null);
+  const currentTrackRef = useRef(currentTrack);
+  const initialVolumeRef = useRef(volume);
+
+  useEffect(() => {
+    currentTrackRef.current = currentTrack;
+  }, [currentTrack]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
       audioRef.current = new Audio();
-      audioRef.current.volume = volume;
+      audioRef.current.volume = initialVolumeRef.current;
 
       audioRef.current.onwaiting = () => setIsLoading(true);
       audioRef.current.onplaying = () => {
@@ -35,9 +41,10 @@ export function RadioProvider({ children }) {
       audioRef.current.onpause = () => setIsPlaying(false);
       audioRef.current.onerror = () => {
         setIsLoading(false);
+        const fallbackUrl = currentTrackRef.current?.fallbackUrl;
         // If primary stream fails, fallback smoothly
-        if (currentTrack.fallbackUrl && audioRef.current.src !== currentTrack.fallbackUrl) {
-          audioRef.current.src = currentTrack.fallbackUrl;
+        if (fallbackUrl && audioRef.current.src !== fallbackUrl) {
+          audioRef.current.src = fallbackUrl;
           audioRef.current.play().catch(() => setIsPlaying(false));
         } else {
           setIsPlaying(false);

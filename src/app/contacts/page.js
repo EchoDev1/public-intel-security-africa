@@ -48,26 +48,30 @@ export default function ContactsPage() {
     message: ''
   });
 
-  const fetchBureaus = async () => {
-    try {
-      const res = await fetch('/api/partnerships');
-      const data = await res.json();
-      const list = Array.isArray(data?.bureauContacts)
-        ? data.bureauContacts
-        : Array.isArray(data?.bureaus)
-          ? data.bureaus
-          : null;
-      if (data?.success && list !== null) {
-        setBureaus(list);
-      }
-    } catch (_) {}
-  };
-
   useEffect(() => {
-    fetchBureaus();
-    const handleUpdate = () => fetchBureaus();
+    let active = true;
+    const loadBureaus = async () => {
+      try {
+        const res = await fetch('/api/partnerships');
+        const data = await res.json();
+        const list = Array.isArray(data?.bureauContacts)
+          ? data.bureauContacts
+          : Array.isArray(data?.bureaus)
+            ? data.bureaus
+            : null;
+        if (active && data?.success && list !== null) {
+          setBureaus(list);
+        }
+      } catch (_) {}
+    };
+
+    loadBureaus();
+    const handleUpdate = () => loadBureaus();
     window.addEventListener('pisa_bureau_contacts_updated', handleUpdate);
-    return () => window.removeEventListener('pisa_bureau_contacts_updated', handleUpdate);
+    return () => {
+      active = false;
+      window.removeEventListener('pisa_bureau_contacts_updated', handleUpdate);
+    };
   }, []);
 
   const handleSubmit = (e) => {

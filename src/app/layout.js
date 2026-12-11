@@ -7,6 +7,7 @@ import BreakingTicker from '@/components/BreakingTicker';
 import RadioPlayerBar from '@/components/RadioPlayerBar';
 import Footer from '@/components/Footer';
 import JsonLd from '@/components/seo/JsonLd';
+import PwaManager from '@/components/PwaManager';
 import { SITE_CONFIG } from '@/lib/config/site';
 
 const baseUrl = new URL(SITE_CONFIG.url);
@@ -32,8 +33,19 @@ export const metadata = {
     canonical: './',
   },
   icons: {
-    icon: '/images/logo/favicon-symbol.png',
-    apple: '/images/logo/favicon-symbol.png',
+    icon: [
+      { url: '/images/logo/favicon-symbol.png', sizes: '64x64', type: 'image/png' },
+      { url: '/icons/icon-192x192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512x512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [
+      { url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+    ],
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: SITE_CONFIG.shortName,
   },
   openGraph: {
     type: 'website',
@@ -79,6 +91,7 @@ export const metadata = {
 export const viewport = {
   width: 'device-width',
   initialScale: 1,
+  themeColor: '#0f172a',
 };
 
 const globalSchema = {
@@ -156,6 +169,7 @@ export default function RootLayout({ children }) {
               </main>
               <Footer />
               <RadioPlayerBar />
+              <PwaManager />
             </AuthProvider>
           </RadioProvider>
         </ThemeProvider>

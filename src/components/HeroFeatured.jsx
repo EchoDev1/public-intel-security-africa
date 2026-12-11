@@ -322,8 +322,8 @@ export default function HeroFeatured({ initialArticles = [] }) {
   // Sync saved bookmarks with per-user localStorage
   useEffect(() => {
     if (!user?.email) {
-      setSavedIds([]);
-      return;
+      const rafId = requestAnimationFrame(() => setSavedIds([]));
+      return () => cancelAnimationFrame(rafId);
     }
     const updateSaved = () => {
       try {
@@ -340,9 +340,12 @@ export default function HeroFeatured({ initialArticles = [] }) {
       }
     };
 
-    updateSaved();
+    const rafId = requestAnimationFrame(updateSaved);
     window.addEventListener('pi_saved_articles_updated', updateSaved);
-    return () => window.removeEventListener('pi_saved_articles_updated', updateSaved);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('pi_saved_articles_updated', updateSaved);
+    };
   }, [user?.email]);
 
   // Separate real uploads vs dummy seed stories
