@@ -282,7 +282,7 @@ export default function HeroFeatured({ initialArticles = [] }) {
           localStorage.setItem('pisa_custom_articles', JSON.stringify(real));
           localStorage.setItem('pisa_articles_meta', JSON.stringify({
             isDummyPurged: Boolean(data.isDummyPurged),
-            deletedDummyIds: []
+            deletedDummyIds: Array.isArray(data.deletedDummyIds) ? data.deletedDummyIds : []
           }));
         } catch (_) {}
         syncArticles(data.articles, Boolean(data.isDummyPurged));

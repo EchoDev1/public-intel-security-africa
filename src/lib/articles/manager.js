@@ -153,9 +153,9 @@ export async function getArticlesMetaAsync() {
 }
 
 /**
- * Save Meta configuration: saves to memory, local file, and Supabase cloud permanently
+ * Save Meta configuration: saves to memory, local file, and awaits Supabase cloud persistence
  */
-export function saveArticlesMeta(meta) {
+export async function saveArticlesMeta(meta) {
   memoryMeta = {
     isDummyPurged: Boolean(meta.isDummyPurged),
     deletedDummyIds: Array.isArray(meta.deletedDummyIds) ? meta.deletedDummyIds : []
@@ -167,18 +167,27 @@ export function saveArticlesMeta(meta) {
     }
   } catch (_) {}
 
-  // Asynchronously persist meta to Supabase cloud
+  // Await persistence to Supabase cloud so serverless instances never drop the write
   if (isSupabaseConfigured()) {
     try {
       const supabase = createServerSupabaseClient();
-      supabase.from('categories').upsert({
-        slug: '__system_meta__',
-        name: 'System Meta',
-        pillar: 'System',
-        description: JSON.stringify(memoryMeta)
-      }, { onConflict: 'slug' }).catch?.(() => {});
-    } catch (_) {}
+      const { error } = await withTimeout(
+        supabase.from('categories').upsert({
+          slug: '__system_meta__',
+          name: 'System Meta',
+          pillar: 'System',
+          description: JSON.stringify(memoryMeta)
+        }, { onConflict: 'slug' }),
+        8000
+      );
+      if (error) {
+        console.error('Supabase saveArticlesMeta error:', error.message);
+      }
+    } catch (err) {
+      console.error('Supabase saveArticlesMeta exception:', err?.message || err);
+    }
   }
+  return memoryMeta;
 }
 
 async function enrichArticles(articles) {
@@ -250,7 +259,7 @@ export function getInMemoryRealArticles() {
  */
 export async function getRealArticles() {
   ensureStorage();
-  const meta = getArticlesMeta();
+  const meta = await getArticlesMetaAsync();
   const deletedIds = Array.isArray(meta?.deletedDummyIds) ? meta.deletedDummyIds : [];
 
   // 1. Supabase Cloud Database (Primary authoritative source of truth)
@@ -629,7 +638,7 @@ export async function deleteArticle(articleId, articleSlug) {
     if (matchedSeed.id && !meta.deletedDummyIds.includes(matchedSeed.id)) meta.deletedDummyIds.push(matchedSeed.id);
     if (matchedSeed.slug && !meta.deletedDummyIds.includes(matchedSeed.slug)) meta.deletedDummyIds.push(matchedSeed.slug);
   }
-  saveArticlesMeta(meta);
+  await saveArticlesMeta(meta);
 
   return { success: true };
 }
@@ -640,7 +649,7 @@ export async function deleteArticle(articleId, articleSlug) {
 export async function purgeAllDummyArticles() {
   const meta = await getArticlesMetaAsync();
   meta.isDummyPurged = true;
-  saveArticlesMeta(meta);
+  await saveArticlesMeta(meta);
   return { success: true, message: 'All dummy seed articles have been removed permanently.' };
 }
 

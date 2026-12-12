@@ -5,7 +5,7 @@ import {
   saveRealArticle, 
   deleteArticle, 
   purgeAllDummyArticles, 
-  getArticlesMeta,
+  getArticlesMetaAsync,
   getRealArticles 
 } from '@/lib/articles/manager';
 import { getUserByEmail } from '@/lib/auth/store';
@@ -40,7 +40,7 @@ export async function GET() {
   try {
     const articles = await getLiveArticlesCollection();
     const realArticles = await getRealArticles();
-    const meta = getArticlesMeta();
+    const meta = await getArticlesMetaAsync();
 
     return NextResponse.json({
       success: true,
@@ -136,7 +136,7 @@ export async function POST(request) {
 
     const articles = await getLiveArticlesCollection();
     const realArticles = await getRealArticles();
-    const meta = getArticlesMeta();
+    const meta = await getArticlesMetaAsync();
 
     return NextResponse.json({
       success: true,
@@ -176,11 +176,17 @@ export async function DELETE(request) {
       revalidateAllArticlePaths();
       const articles = await getLiveArticlesCollection();
       const realArticles = await getRealArticles();
+      const meta = await getArticlesMetaAsync();
       return NextResponse.json({
         ...res,
         articles,
         realCount: realArticles.length,
-        isDummyPurged: true
+        isDummyPurged: true,
+        deletedDummyIds: meta?.deletedDummyIds || []
+      }, {
+        headers: {
+          'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate'
+        }
       });
     }
 
@@ -209,7 +215,7 @@ export async function DELETE(request) {
       revalidateAllArticlePaths();
       const articles = await getLiveArticlesCollection();
       const realArticles = await getRealArticles();
-      const meta = getArticlesMeta();
+      const meta = await getArticlesMetaAsync();
       return NextResponse.json({
         success: true,
         articles,
@@ -217,6 +223,10 @@ export async function DELETE(request) {
         isDummyPurged: Boolean(meta?.isDummyPurged),
         deletedDummyIds: meta?.deletedDummyIds || [],
         message: `Article ${id || slug} deleted successfully.`
+      }, {
+        headers: {
+          'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate'
+        }
       });
     }
 

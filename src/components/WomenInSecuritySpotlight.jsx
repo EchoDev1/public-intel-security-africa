@@ -6,15 +6,15 @@ import { Sparkles, Quote, ArrowRight, Shield } from 'lucide-react';
 import { WOMEN_IN_SECURITY } from '@/lib/data/womenInSecurity';
 
 export default function WomenInSecuritySpotlight() {
-  const [leaders, setLeaders] = useState(WOMEN_IN_SECURITY);
+  const [leaders, setLeaders] = useState([]);
 
   useEffect(() => {
     let mounted = true;
     const fetchProfiles = async () => {
       try {
-        const res = await fetch('/api/women-in-security');
+        const res = await fetch('/api/women-in-security', { cache: 'no-store' });
         const data = await res.json();
-        if (mounted && data?.success && Array.isArray(data.profiles) && data.profiles.length > 0) {
+        if (mounted && data?.success && Array.isArray(data.profiles)) {
           setLeaders(data.profiles);
         }
       } catch (_) {}
@@ -29,6 +29,7 @@ export default function WomenInSecuritySpotlight() {
   }, []);
 
   const spotlightLeaders = leaders.slice(0, 3);
+  if (spotlightLeaders.length === 0) return null;
 
   return (
     <section className="py-10 sm:py-14 px-3 sm:px-4 max-w-7xl mx-auto bg-white dark:bg-slate-950 transition-colors">

@@ -817,7 +817,7 @@ export default function AdminDashboardPage() {
 
   const fetchRegisteredUsers = async () => {
     try {
-      const res = await fetch('/api/users');
+      const res = await fetch('/api/users', { cache: 'no-store' });
       const data = await res.json();
       if (data?.success && Array.isArray(data.users)) {
         setRegisteredUsers(data.users);
@@ -1021,7 +1021,7 @@ export default function AdminDashboardPage() {
       const data = await res.json();
       if (data?.success) {
         if (Array.isArray(data.inquiries)) setPartnershipInquiries(data.inquiries);
-        if (Array.isArray(data.partnerships) && data.partnerships.length > 0) setPartnerships(data.partnerships);
+        if (Array.isArray(data.partnerships)) setPartnerships(data.partnerships);
         if (Array.isArray(data.bureauContacts)) setBureauContacts(data.bureauContacts);
       }
     } catch (_) {}
@@ -1032,8 +1032,8 @@ export default function AdminDashboardPage() {
       const res = await fetch('/api/training', { cache: 'no-store' });
       const data = await res.json();
       if (data?.success) {
-        if (Array.isArray(data.courses) && data.courses.length > 0) setCoursesList(data.courses);
-        if (Array.isArray(data.enlisters) && data.enlisters.length > 0) setEnlistersList(data.enlisters);
+        if (Array.isArray(data.courses)) setCoursesList(data.courses);
+        if (Array.isArray(data.enlisters)) setEnlistersList(data.enlisters);
         if (data.paymentGatewaySettings) setPaymentGatewaySettings(data.paymentGatewaySettings);
       }
     } catch (_) {}
@@ -1044,9 +1044,9 @@ export default function AdminDashboardPage() {
       const res = await fetch('/api/broadcast-media', { cache: 'no-store' });
       const data = await res.json();
       if (data?.success) {
-        if (Array.isArray(data.tvChannels) && data.tvChannels.length > 0) setTvChannels(data.tvChannels);
-        if (Array.isArray(data.radioChannels) && data.radioChannels.length > 0) setRadioChannels(data.radioChannels);
-        if (Array.isArray(data.podcastShows) && data.podcastShows.length > 0) setPodcastShows(data.podcastShows);
+        if (Array.isArray(data.tvChannels)) setTvChannels(data.tvChannels);
+        if (Array.isArray(data.radioChannels)) setRadioChannels(data.radioChannels);
+        if (Array.isArray(data.podcastShows)) setPodcastShows(data.podcastShows);
       }
     } catch (_) {}
   };
@@ -1055,7 +1055,7 @@ export default function AdminDashboardPage() {
     try {
       const res = await fetch('/api/webinars', { cache: 'no-store' });
       const data = await res.json();
-      if (data?.success && Array.isArray(data.webinars) && data.webinars.length > 0) {
+      if (data?.success && Array.isArray(data.webinars)) {
         setWebinars(data.webinars);
       }
     } catch (_) {}
@@ -1187,26 +1187,32 @@ export default function AdminDashboardPage() {
 
   const handleSaveWomenInSecurity = async (updatedWomen) => {
     try {
-      await fetch('/api/women-in-security', {
+      const res = await fetch('/api/women-in-security', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ profiles: updatedWomen })
       });
+      if (!res.ok) {
+        showToast('Failed to save Women in Security profiles.');
+        return;
+      }
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('pisa_women_in_security_updated'));
       }
-    } catch (_) {}
+    } catch (_) {
+      showToast('Network error saving Women in Security profiles.');
+    }
   };
 
   const fetchPlatformConfig = async () => {
     try {
-      const res = await fetch('/api/platform-config');
+      const res = await fetch('/api/platform-config', { cache: 'no-store' });
       const data = await res.json();
       if (data?.success) {
         if (data.headerSettings) setHeaderSettings(data.headerSettings);
         if (data.footerSettings) setFooterSettings(data.footerSettings);
-        if (Array.isArray(data.socialLinks) && data.socialLinks.length > 0) setSocialLinks(data.socialLinks);
-        if (Array.isArray(data.specializedDivisions) && data.specializedDivisions.length > 0) setSpecializedDivisions(data.specializedDivisions);
+        if (Array.isArray(data.socialLinks)) setSocialLinks(data.socialLinks);
+        if (Array.isArray(data.specializedDivisions)) setSpecializedDivisions(data.specializedDivisions);
         if (Array.isArray(data.editorialTeam)) setEditorialTeam(data.editorialTeam);
       }
     } catch (_) {}
@@ -1214,11 +1220,11 @@ export default function AdminDashboardPage() {
 
   const fetchNewsletter = async () => {
     try {
-      const res = await fetch('/api/newsletter');
+      const res = await fetch('/api/newsletter', { cache: 'no-store' });
       const data = await res.json();
       if (data?.success) {
         if (data.settings) setNewsletterSettings(data.settings);
-        if (Array.isArray(data.subscribers) && data.subscribers.length > 0) setSubscribers(data.subscribers);
+        if (Array.isArray(data.subscribers)) setSubscribers(data.subscribers);
       }
     } catch (_) {}
   };
@@ -1361,11 +1367,21 @@ export default function AdminDashboardPage() {
     setIsDummyPurged(true);
     setArticlesList(prev => prev.filter(a => a.isRealUpload));
     try {
-      const res = await fetch('/api/articles?action=purge_dummy', { method: 'DELETE' });
+      const actor = user?.email || 'Ekpendudakore@gmail.com';
+      const res = await fetch(`/api/articles?action=purge_dummy&actorEmail=${encodeURIComponent(actor)}`, {
+        method: 'DELETE',
+        cache: 'no-store'
+      });
       const data = await res.json();
-      if (data?.success) {
+      if (res.ok && data?.success) {
+        if (Array.isArray(data.articles)) setArticlesList(data.articles);
+        if (typeof data.realCount === 'number') setRealArticlesCount(data.realCount);
+        setIsDummyPurged(true);
         showToast("All sample/dummy news articles removed permanently!");
-        fetchLiveArticles();
+        await fetchLiveArticles();
+      } else {
+        showToast(data?.error || "Error purging dummy articles.");
+        await fetchLiveArticles();
       }
     } catch (_) {
       showToast("Error purging dummy articles.");
@@ -1445,14 +1461,19 @@ export default function AdminDashboardPage() {
 
     // 3. Network delete to database & server
     try {
-      const res = await fetch(`/api/articles?id=${encodeURIComponent(targetId)}&slug=${encodeURIComponent(targetSlug)}`, { method: 'DELETE' });
+      const actor = user?.email || 'Ekpendudakore@gmail.com';
+      const res = await fetch(
+        `/api/articles?id=${encodeURIComponent(targetId)}&slug=${encodeURIComponent(targetSlug)}&actorEmail=${encodeURIComponent(actor)}`,
+        { method: 'DELETE', cache: 'no-store' }
+      );
       const data = await res.json();
-      if (data?.success) {
-        fetchLiveArticles();
-      } else {
-        fetchLiveArticles();
+      if (!res.ok || !data?.success) {
+        showToast(data?.error || "Failed to delete article from server.");
       }
-    } catch (_) {}
+      await fetchLiveArticles();
+    } catch (_) {
+      showToast("Network error deleting article.");
+    }
   };
 
   // -------------------------------------------------------------
@@ -5618,9 +5639,11 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                               { method: 'DELETE' }
                             );
                             const data = await res.json();
-                            if (data?.success) {
+                            if (res.ok && data?.success) {
                               setRegisteredUsers(data.users || []);
                               showToast(`Deleted profile ${u.email}.`);
+                            } else {
+                              showToast(data?.error || 'Failed to delete profile.');
                             }
                           } catch (_) {
                             showToast('Error deleting profile.');

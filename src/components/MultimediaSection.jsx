@@ -33,11 +33,11 @@ export default function MultimediaSection() {
         const res = await fetch(`/api/broadcast-media?t=${Date.now()}`, { cache: 'no-store' });
         const data = await res.json();
         if (!mounted || !data?.success) return;
-        if (Array.isArray(data.tvChannels) && data.tvChannels.length > 0) {
+        if (Array.isArray(data.tvChannels)) {
           setTvShows(data.tvChannels);
-          setSelectedTv((prev) => data.tvChannels.find((x) => x.id === prev?.id) || data.tvChannels[0]);
+          setSelectedTv((prev) => data.tvChannels.find((x) => x.id === prev?.id) || data.tvChannels[0] || null);
         }
-        if (Array.isArray(data.podcastShows) && data.podcastShows.length > 0) {
+        if (Array.isArray(data.podcastShows)) {
           setPodcasts(data.podcastShows);
         }
       } catch (_) {}

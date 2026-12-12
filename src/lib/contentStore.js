@@ -109,12 +109,15 @@ export async function saveContent(key, data, meta = {}) {
   if (isSupabaseConfigured()) {
     try {
       const supabase = createServerSupabaseClient();
-      await supabase.from('categories').upsert({
+      const { error } = await supabase.from('categories').upsert({
         slug,
         name: meta.name || `Content: ${key}`,
         pillar: 'System',
         description: JSON.stringify(data)
       }, { onConflict: 'slug' });
+      if (error) {
+        console.error(`ContentStore Supabase error for ${key}:`, error.message);
+      }
     } catch (err) {
       console.error(`ContentStore persistence note for ${key}:`, err.message);
     }

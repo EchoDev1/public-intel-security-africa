@@ -699,6 +699,11 @@ export async function deleteUserAccount(email) {
     try {
       const supabase = createServerSupabaseClient();
       await supabase.from('reader_accounts').delete().eq('email', cleanEmail);
+      const { data: listData } = await supabase.auth.admin.listUsers();
+      const existingAuth = listData?.users?.find(u => u.email?.toLowerCase() === cleanEmail);
+      if (existingAuth?.id) {
+        await supabase.auth.admin.deleteUser(existingAuth.id);
+      }
     } catch (_) {}
   }
 

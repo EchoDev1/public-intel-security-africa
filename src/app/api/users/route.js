@@ -9,6 +9,12 @@ import {
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+const NO_CACHE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0',
+  'CDN-Cache-Control': 'no-store',
+  'Vercel-CDN-Cache-Control': 'no-store'
+};
+
 function isAdminActor(email) {
   return (email || '').trim().toLowerCase() === 'ekpendudakore@gmail.com';
 }
@@ -16,9 +22,9 @@ function isAdminActor(email) {
 export async function GET() {
   try {
     const users = await listAllUsers();
-    return NextResponse.json({ success: true, users });
+    return NextResponse.json({ success: true, users }, { headers: NO_CACHE_HEADERS });
   } catch (error) {
-    return NextResponse.json({ error: error?.message || 'Failed to list users.' }, { status: 500 });
+    return NextResponse.json({ error: error?.message || 'Failed to list users.' }, { status: 500, headers: NO_CACHE_HEADERS });
   }
 }
 
@@ -114,7 +120,7 @@ export async function DELETE(request) {
       success: true,
       users,
       message: `Profile ${email} deleted permanently.`
-    });
+    }, { headers: NO_CACHE_HEADERS });
   } catch (error) {
     return NextResponse.json({ error: error?.message || 'Failed to delete profile.' }, { status: 500 });
   }
