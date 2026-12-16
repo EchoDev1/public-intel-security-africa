@@ -8,20 +8,16 @@ import { getEconomicSecurityArticles } from '@/lib/data/articles';
 
 export default function EconomicSecuritySection({ initialArticles = [] }) {
   const [economicArticles, setEconomicArticles] = useState(() => {
-    if (Array.isArray(initialArticles) && initialArticles.length > 0) {
-      const filtered = initialArticles.filter(art => art.categorySlug === 'economic-and-financial-security');
-      if (filtered.length > 0) return filtered;
+    if (Array.isArray(initialArticles)) {
+      return initialArticles.filter(art => art.categorySlug === 'economic-and-financial-security');
     }
     return getEconomicSecurityArticles();
   });
 
   useEffect(() => {
     const handleUpdate = (e) => {
-      if (e?.detail?.articles) {
-        const filtered = e.detail.articles.filter(art => art.categorySlug === 'economic-and-financial-security');
-        if (filtered.length > 0) {
-          setEconomicArticles(filtered);
-        }
+      if (Array.isArray(e?.detail?.articles)) {
+        setEconomicArticles(e.detail.articles.filter(art => art.categorySlug === 'economic-and-financial-security'));
       }
     };
 
@@ -32,11 +28,8 @@ export default function EconomicSecuritySection({ initialArticles = [] }) {
       if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
         channel = new BroadcastChannel('pisa_articles_channel');
         channel.onmessage = (e) => {
-          if (e?.data?.articles) {
-            const filtered = e.data.articles.filter(art => art.categorySlug === 'economic-and-financial-security');
-            if (filtered.length > 0) {
-              setEconomicArticles(filtered);
-            }
+          if (Array.isArray(e?.data?.articles)) {
+            setEconomicArticles(e.data.articles.filter(art => art.categorySlug === 'economic-and-financial-security'));
           }
         };
       }

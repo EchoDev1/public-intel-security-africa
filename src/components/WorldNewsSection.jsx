@@ -8,20 +8,16 @@ import { getWorldNewsArticles } from '@/lib/data/articles';
 
 export default function WorldNewsSection({ initialArticles = [] }) {
   const [worldArticles, setWorldArticles] = useState(() => {
-    if (Array.isArray(initialArticles) && initialArticles.length > 0) {
-      const filtered = initialArticles.filter(art => art.categorySlug === 'world-news');
-      if (filtered.length > 0) return filtered;
+    if (Array.isArray(initialArticles)) {
+      return initialArticles.filter(art => art.categorySlug === 'world-news');
     }
     return getWorldNewsArticles();
   });
 
   useEffect(() => {
     const handleUpdate = (e) => {
-      if (e?.detail?.articles) {
-        const filtered = e.detail.articles.filter(art => art.categorySlug === 'world-news');
-        if (filtered.length > 0) {
-          setWorldArticles(filtered);
-        }
+      if (Array.isArray(e?.detail?.articles)) {
+        setWorldArticles(e.detail.articles.filter(art => art.categorySlug === 'world-news'));
       }
     };
 
@@ -32,11 +28,8 @@ export default function WorldNewsSection({ initialArticles = [] }) {
       if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
         channel = new BroadcastChannel('pisa_articles_channel');
         channel.onmessage = (e) => {
-          if (e?.data?.articles) {
-            const filtered = e.data.articles.filter(art => art.categorySlug === 'world-news');
-            if (filtered.length > 0) {
-              setWorldArticles(filtered);
-            }
+          if (Array.isArray(e?.data?.articles)) {
+            setWorldArticles(e.data.articles.filter(art => art.categorySlug === 'world-news'));
           }
         };
       }

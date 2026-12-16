@@ -32,7 +32,7 @@ const DATA_DIR = path ? path.join(process.cwd(), '.data') : '';
 const ARTICLES_FILE = path ? path.join(DATA_DIR, 'custom_articles.json') : '';
 const META_FILE = path ? path.join(DATA_DIR, 'articles_meta.json') : '';
 
-const DEFAULT_COVER_IMAGE = 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80';
+const CATEGORY_FALLBACK_IMAGE = '/images/logo/logo-dark.png';
 
 // In-memory cache across serverless / Node lifecycle
 let memoryRealArticles = [];
@@ -59,13 +59,13 @@ function mapSupabaseRow(item) {
     categorySlug: item.category_slug,
     categoryName: item.category_name,
     author: {
-      name: item.author_name || 'Lady Dakore Ekpendu',
-      role: item.author_role || 'Executive Director & Chief Editor',
+      name: item.author_name || 'Public Intel Bureau',
+      role: item.author_role || 'Intelligence Correspondent',
       avatar: item.author_avatar || '',
       email: item.author_email || ''
     },
     authorEmail: item.author_email || item.authorEmail || '',
-    coverImage: item.cover_image || DEFAULT_COVER_IMAGE,
+    coverImage: item.cover_image || '',
     coverCaption: item.cover_caption || 'Public Intel Security Africa field lens.',
     galleryImages: Array.isArray(item.gallery_images) ? item.gallery_images : [],
     videoUrl: item.video_url || item.videoUrl || '',
@@ -226,17 +226,19 @@ async function enrichArticles(articles) {
       : art;
 
     const emailKey = (merged.authorEmail || merged.author?.email || '').trim().toLowerCase();
-    const profileByEmail = emailKey ? profiles?.[emailKey] : null;
+    const rawAuthorName = (merged.author?.name || '').trim();
+    const isExplicitExternalAuthor = Boolean(rawAuthorName) && !rawAuthorName.toLowerCase().includes('dakore');
     const isDakoreAuthor =
-      emailKey === 'ekpendudakore@gmail.com' ||
-      (merged.author?.name || '').toLowerCase().includes('dakore');
+      !isExplicitExternalAuthor &&
+      (emailKey === 'ekpendudakore@gmail.com' || rawAuthorName.toLowerCase().includes('dakore'));
+    const profileByEmail = emailKey && !isExplicitExternalAuthor ? profiles?.[emailKey] : null;
     const matchedProfile = profileByEmail || (isDakoreAuthor ? adminProfile : null);
 
     if (matchedProfile) {
       merged.author = {
         ...(merged.author || {}),
-        ...(matchedProfile.avatar ? { avatar: matchedProfile.avatar } : {}),
-        ...(isDakoreAuthor && (matchedProfile.fullName || matchedProfile.displayName)
+        ...(matchedProfile.avatar && !merged.author?.avatar ? { avatar: matchedProfile.avatar } : {}),
+        ...(!rawAuthorName && (matchedProfile.fullName || matchedProfile.displayName)
           ? { name: matchedProfile.fullName || matchedProfile.displayName }
           : {})
       };
@@ -425,15 +427,19 @@ export async function getArticleBySlugDirect(slug) {
 export async function saveRealArticle(article) {
   ensureStorage();
 
+  const normalizedGallery = Array.isArray(article.galleryImages)
+    ? Array.from(new Set(article.galleryImages.filter((u) => typeof u === 'string' && u.trim()).map((u) => u.trim())))
+    : [];
+
   const safeCoverImage = (article.coverImage && typeof article.coverImage === 'string' && article.coverImage.trim())
     ? article.coverImage.trim()
     : (article.image && typeof article.image === 'string' && article.image.trim())
       ? article.image.trim()
-      : DEFAULT_COVER_IMAGE;
+      : (normalizedGallery[0] || '');
 
-  const normalizedGallery = Array.isArray(article.galleryImages)
-    ? Array.from(new Set(article.galleryImages.filter((u) => typeof u === 'string' && u.trim()).map((u) => u.trim())))
-    : [];
+  if (!safeCoverImage) {
+    throw new Error('A cover image is required. Please add an image before publishing.');
+  }
 
   const realArticle = {
     ...article,
@@ -494,7 +500,7 @@ export async function saveRealArticle(article) {
             slug: realArticle.categorySlug,
             name: realArticle.categoryName || realArticle.categorySlug,
             pillar: 'Defense & Sovereignty',
-            featured_image: DEFAULT_COVER_IMAGE
+            featured_image: CATEGORY_FALLBACK_IMAGE
           }, { onConflict: 'slug' });
         } catch (_) {}
       }
@@ -507,8 +513,8 @@ export async function saveRealArticle(article) {
         content: realArticle.content,
         category_slug: realArticle.categorySlug,
         category_name: realArticle.categoryName,
-        author_name: realArticle.author?.name || 'Lady Dakore Ekpendu',
-        author_role: realArticle.author?.role || 'Executive Director & Chief Editor',
+        author_name: (realArticle.author?.name || '').trim() || 'Public Intel Bureau',
+        author_role: (realArticle.author?.role || '').trim() || 'Intelligence Correspondent',
         author_avatar: realArticle.author?.avatar || '',
         cover_image: safeCoverImage,
         cover_caption: realArticle.coverCaption || 'Public Intel Security Africa field lens.',
@@ -686,9 +692,44 @@ export async function getLiveArticlesCollection() {
     !realIds.has(art.id)
   );
 
-  // Automatic phase-out: for each real article uploaded, remove a dummy article from the end
-  const realCount = realArticles.length;
-  const remainingDummy = availableDummy.slice(realCount);
+  // Per-section auto-removal: once a section has 6+ real articles, all dummy articles
+  // in that section automatically disappear (and phase out 1-for-1 before reaching 6).
+  const realCountByCategory = {};
+  let realSpecialCount = 0;
+  for (const art of realArticles) {
+    const cat = art.categorySlug || 'uncategorized';
+    realCountByCategory[cat] = (realCountByCategory[cat] || 0) + 1;
+    if (art.isSpecialReport) realSpecialCount += 1;
+  }
+
+  const seenDummyPerCategory = {};
+  let seenDummySpecial = 0;
+  const dummyCountByCategory = {};
+  let dummySpecialTotal = 0;
+  for (const art of availableDummy) {
+    const cat = art.categorySlug || 'uncategorized';
+    dummyCountByCategory[cat] = (dummyCountByCategory[cat] || 0) + 1;
+    if (art.isSpecialReport) dummySpecialTotal += 1;
+  }
+
+  const remainingDummy = availableDummy.filter(art => {
+    const cat = art.categorySlug || 'uncategorized';
+    const realInCat = realCountByCategory[cat] || 0;
+    if (realInCat >= 6) return false;
+    if (art.isSpecialReport && realSpecialCount >= 6) return false;
+
+    const maxDummyInCat = Math.max(0, (dummyCountByCategory[cat] || 0) - realInCat);
+    seenDummyPerCategory[cat] = (seenDummyPerCategory[cat] || 0) + 1;
+    if (seenDummyPerCategory[cat] > maxDummyInCat) return false;
+
+    if (art.isSpecialReport) {
+      const maxDummySpecial = Math.max(0, dummySpecialTotal - realSpecialCount);
+      seenDummySpecial += 1;
+      if (seenDummySpecial > maxDummySpecial) return false;
+    }
+
+    return true;
+  });
 
   return [...realArticles, ...remainingDummy];
 }

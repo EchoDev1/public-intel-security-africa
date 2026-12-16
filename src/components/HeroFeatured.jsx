@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { 
   Globe, 
   Clock, 
@@ -14,7 +15,8 @@ import {
   Bookmark, 
   ChevronLeft, 
   ChevronRight,
-  Sparkles
+  Sparkles,
+  Trash2
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { getSectionIncomingTitle, getSectionIncomingCompact } from '@/lib/utils/sectionBanners';
@@ -212,21 +214,26 @@ function mapArticleToStory(art, index) {
     threatLevel: art.threatLevel || 'Elevated',
     readTime: art.readTime || '5 min read',
     timeAgo: art.timeAgo || formatTimeAgo(art.publishedAt),
-    image: art.coverImage || art.image || 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80',
+    image: art.coverImage || art.image || '',
     summary: art.excerpt || art.summary || '',
     keyInsight: art.keyInsight || (Array.isArray(art.keyTakeaways) && art.keyTakeaways[0]) || art.subtitle || art.excerpt || '',
     author: art.author || {
-      name: 'Lady Dakore Ekpendu',
-      role: 'Executive Director & Chief Editor',
-      avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=200&q=80'
+      name: 'Public Intel Bureau',
+      role: 'Intelligence Correspondent',
+      avatar: ''
     },
     isRealUpload: isReal
   };
 }
 
-function buildHeroStories(articles, isDummyPurged) {
+function buildHeroStories(articles, isDummyPurged, deletedDummyIds = []) {
+  const deletedSet = new Set(Array.isArray(deletedDummyIds) ? deletedDummyIds : []);
+  const availableSeedHero = SEED_HERO_STORIES.filter(
+    s => !deletedSet.has(s.id) && !deletedSet.has(s.slug)
+  );
+
   if (!Array.isArray(articles) || articles.length === 0) {
-    return isDummyPurged ? [] : SEED_HERO_STORIES;
+    return isDummyPurged ? [] : availableSeedHero;
   }
 
   // Separate real uploads vs dummy seed stories
@@ -237,38 +244,85 @@ function buildHeroStories(articles, isDummyPurged) {
 
   const realStories = realArticles.map(mapArticleToStory);
 
-  if (isDummyPurged) {
-    // Admin permanently removed all dummy news: show strictly real articles
-    return realStories.length > 0 ? realStories : SEED_HERO_STORIES.slice(0, 1);
+  if (isDummyPurged || realStories.length >= 6) {
+    // Admin permanently removed all dummy news or 6+ real stories exist: show strictly real articles
+    return realStories.length > 0 ? realStories : (isDummyPurged ? [] : availableSeedHero.slice(0, 1));
   }
 
   // Automatic phase-out: for each real article uploaded, 1 dummy story is phased out from the end
-  const remainingDummyCount = Math.max(0, SEED_HERO_STORIES.length - realStories.length);
-  const remainingDummies = SEED_HERO_STORIES.slice(0, remainingDummyCount);
+  const remainingDummyCount = Math.max(0, availableSeedHero.length - realStories.length);
+  const remainingDummies = availableSeedHero.slice(0, remainingDummyCount);
 
   // Real news/reports automatically take the top box spaces, pushing dummies to the very last
   const combined = [...realStories, ...remainingDummies];
-  return combined.length > 0 ? combined : SEED_HERO_STORIES;
+  return combined.length > 0 ? combined : availableSeedHero;
 }
 
 export default function HeroFeatured({ initialArticles = [] }) {
+  const router = useRouter();
   const { user, isLoggedIn, openAuthModal } = useAuth();
+  const isAdmin = Boolean(
+    isLoggedIn && (user?.role === 'admin' || user?.email?.toLowerCase() === 'ekpendudakore@gmail.com')
+  );
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isAutoPlaying, setIsAutoPlaying] = useState(true);
   const [savedIds, setSavedIds] = useState([]);
 
   // Live stories list state
   const [stories, setStories] = useState(() => {
-    return buildHeroStories(initialArticles, false);
+    return buildHeroStories(initialArticles, false, []);
   });
 
   // Client-side real-time sync with server & broadcast events
-  const syncArticles = useCallback((newArticlesList, isPurged) => {
-    const updated = buildHeroStories(newArticlesList, isPurged);
-    if (updated.length > 0) {
-      setStories(updated);
-    }
+  const syncArticles = useCallback((newArticlesList, isPurged, deletedIds = []) => {
+    const updated = buildHeroStories(newArticlesList, isPurged, deletedIds);
+    setStories(updated);
   }, []);
+
+  const handleAdminDeleteHero = async (story, e) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (!story || !isAdmin) return;
+    if (!window.confirm(`Delete "${story.title}" permanently from the Hero section and platform?`)) return;
+    const targetId = story.id || story.slug;
+    const targetSlug = story.slug || story.id;
+    try {
+      const actor = user?.email || 'Ekpendudakore@gmail.com';
+      const res = await fetch(
+        `/api/articles?id=${encodeURIComponent(targetId)}&slug=${encodeURIComponent(targetSlug)}&actorEmail=${encodeURIComponent(actor)}`,
+        { method: 'DELETE', cache: 'no-store' }
+      );
+      const data = await res.json();
+      if (res.ok && data?.success) {
+        syncArticles(data.articles, Boolean(data.isDummyPurged), data.deletedDummyIds || []);
+        try {
+          window.dispatchEvent(new CustomEvent('pisa_articles_updated', {
+            detail: {
+              articles: data.articles,
+              isDummyPurged: Boolean(data.isDummyPurged),
+              deletedDummyIds: data.deletedDummyIds || []
+            }
+          }));
+          if ('BroadcastChannel' in window) {
+            const bc = new BroadcastChannel('pisa_articles_channel');
+            bc.postMessage({
+              articles: data.articles,
+              isDummyPurged: Boolean(data.isDummyPurged),
+              deletedDummyIds: data.deletedDummyIds || []
+            });
+            bc.close();
+          }
+        } catch (_) {}
+        router.refresh();
+      } else {
+        window.alert(data?.error || 'Could not delete story.');
+      }
+    } catch (_) {
+      window.alert('Network error deleting story.');
+    }
+  };
 
   useEffect(() => {
     // 1. Fetch live articles from API on mount
@@ -285,14 +339,14 @@ export default function HeroFeatured({ initialArticles = [] }) {
             deletedDummyIds: Array.isArray(data.deletedDummyIds) ? data.deletedDummyIds : []
           }));
         } catch (_) {}
-        syncArticles(data.articles, Boolean(data.isDummyPurged));
+        syncArticles(data.articles, Boolean(data.isDummyPurged), data.deletedDummyIds || []);
       })
       .catch(() => {});
 
     // 2. Listen to custom in-window update events
     const handleUpdatedEvent = (e) => {
       if (e?.detail?.articles) {
-        syncArticles(e.detail.articles, Boolean(e.detail.isDummyPurged));
+        syncArticles(e.detail.articles, Boolean(e.detail.isDummyPurged), e.detail.deletedDummyIds || []);
       }
     };
     window.addEventListener('pisa_articles_updated', handleUpdatedEvent);
@@ -304,7 +358,7 @@ export default function HeroFeatured({ initialArticles = [] }) {
         channel = new BroadcastChannel('pisa_articles_channel');
         channel.onmessage = (e) => {
           if (e?.data?.articles) {
-            syncArticles(e.data.articles, Boolean(e.data.isDummyPurged));
+            syncArticles(e.data.articles, Boolean(e.data.isDummyPurged), e.data.deletedDummyIds || []);
           }
         };
       }
@@ -446,7 +500,7 @@ export default function HeroFeatured({ initialArticles = [] }) {
               href={`/article/${activeStory.slug}`}
               className="block relative aspect-[16/10] sm:aspect-[16/9] w-full overflow-hidden bg-slate-950 cursor-pointer"
             >
-              {activeStory.isRealUpload ? (
+              {activeStory.isRealUpload && activeStory.image ? (
                 <>
                   <Image
                     src={activeStory.image}
@@ -489,6 +543,18 @@ export default function HeroFeatured({ initialArticles = [] }) {
                     >
                       <Bookmark className={`w-3 h-3 ${savedIds.includes(activeStory.id) || savedIds.includes(activeStory.slug) ? "fill-amber-400 text-amber-400" : ""}`} />
                     </button>
+
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleAdminDeleteHero(activeStory, e)}
+                        className="p-1.5 rounded-full bg-red-900/90 hover:bg-red-600 text-white backdrop-blur-md border border-red-500/60 transition-colors shadow-sm"
+                        title="Admin: Delete story from Hero & platform"
+                        aria-label="Delete story"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    )}
                   </div>
 
                   {/* Meta Overlay */}
@@ -672,7 +738,7 @@ export default function HeroFeatured({ initialArticles = [] }) {
                 >
                   {/* Photo Thumbnail */}
                   <div className="relative w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 rounded-lg overflow-hidden shrink-0 bg-slate-950 border border-slate-800 flex items-center justify-center">
-                    {story.isRealUpload ? (
+                    {story.isRealUpload && story.image ? (
                       <Image
                         src={story.image}
                         alt={story.title}
@@ -722,10 +788,22 @@ export default function HeroFeatured({ initialArticles = [] }) {
                         <span className="truncate">{story.location}</span>
                       </span>
 
-                      <span className="text-amber-700 dark:text-amber-400 group-hover:text-amber-800 dark:group-hover:text-amber-300 font-bold flex items-center gap-0.5 shrink-0">
-                        <span>Read</span>
-                        <ArrowRight className="w-2.5 h-2.5" />
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={(e) => handleAdminDeleteHero(story, e)}
+                            title="Admin: Delete story"
+                            className="p-1 rounded bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 hover:bg-red-600 hover:text-white border border-red-200 dark:border-red-900 transition-colors"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                        <span className="text-amber-700 dark:text-amber-400 group-hover:text-amber-800 dark:group-hover:text-amber-300 font-bold flex items-center gap-0.5 shrink-0">
+                          <span>Read</span>
+                          <ArrowRight className="w-2.5 h-2.5" />
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </Link>

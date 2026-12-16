@@ -29,8 +29,10 @@ export default async function SpecialReportsPage() {
     const live = await getLiveArticlesCollection();
     if (Array.isArray(live)) allArticles = live;
   } catch (_) {}
-  let reports = allArticles.filter(art => art && art.isSpecialReport);
-  if (!reports || reports.length === 0) {
+  const realSpecial = allArticles.filter(art => art && art.isRealUpload && art.isSpecialReport);
+  const otherSpecial = allArticles.filter(art => art && !art.isRealUpload && art.isSpecialReport);
+  let reports = [...realSpecial, ...otherSpecial];
+  if (reports.length === 0) {
     reports = allArticles.slice(0, 6);
   }
 

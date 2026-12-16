@@ -179,8 +179,8 @@ export default function AdminDashboardPage() {
     categorySlug: 'national-security',
     excerpt: '',
     content: '',
-    authorName: 'Lady Dakore Ekpendu',
-    authorRole: 'Executive Director & Chief Editor',
+    authorName: '',
+    authorRole: '',
     coverImage: '',
     galleryImages: [],
     coverCaption: 'Public Intel Security Africa field lens.',
@@ -684,7 +684,7 @@ export default function AdminDashboardPage() {
     ARTICLES.filter(a => a.isSpecialReport).map(a => ({
       ...a,
       classification: a.classification || 'Investigative Dossier',
-      leadAuthor: a.author?.name || 'Lady Dakore Ekpendu',
+      leadAuthor: a.author?.name || 'Public Intel Bureau',
       authorRole: a.author?.role || 'Lead Strategic Investigator',
       pdfUrl: a.pdfUrl || 'https://publicintel.africa/dossiers/' + a.slug + '.pdf'
     }))
@@ -694,13 +694,13 @@ export default function AdminDashboardPage() {
     title: '',
     category: 'National Security',
     pillar: 'Defense & Sovereignty',
-    leadAuthor: 'Lady Dakore Ekpendu',
-    authorRole: 'Editor-in-Chief & Lead Investigator',
+    leadAuthor: '',
+    authorRole: '',
     classification: 'Investigative Dossier',
     readTime: '15 min read',
     excerpt: '',
     content: '',
-    coverImage: 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80',
+    coverImage: '',
     pdfUrl: ''
   });
   const [editingSpecialReport, setEditingSpecialReport] = useState(null);
@@ -2719,6 +2719,31 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                     ))}
                   </select>
                 </div>
+
+                {articleCategoryFilter !== 'all' && !isDummyPurged && articlesList.some(a => a.categorySlug === articleCategoryFilter && !a.isRealUpload) && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const dummiesInCat = articlesList.filter(a => a.categorySlug === articleCategoryFilter && !a.isRealUpload);
+                      if (!window.confirm(`Delete all ${dummiesInCat.length} dummy/sample news articles in this section permanently?`)) return;
+                      const actor = user?.email || 'Ekpendudakore@gmail.com';
+                      for (const dum of dummiesInCat) {
+                        const targetId = dum.id || dum.slug;
+                        const targetSlug = dum.slug || dum.id;
+                        await fetch(
+                          `/api/articles?id=${encodeURIComponent(targetId)}&slug=${encodeURIComponent(targetSlug)}&actorEmail=${encodeURIComponent(actor)}`,
+                          { method: 'DELETE', cache: 'no-store' }
+                        );
+                      }
+                      await fetchLiveArticles();
+                      showToast(`Removed ${dummiesInCat.length} dummy articles from this section.`);
+                    }}
+                    className="px-3 py-2 rounded-xl bg-red-50 dark:bg-red-950/60 hover:bg-red-600 text-red-700 dark:text-red-300 hover:text-white border border-red-200 dark:border-red-900 text-xs font-bold flex items-center gap-1.5 transition-colors shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete Section Dummy News</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -2943,6 +2968,19 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                   showToast('Please fill out the headline and executive brief.');
                   return;
                 }
+                const enteredAuthorName = (newArticle.authorName || '').trim();
+                if (!enteredAuthorName) {
+                  showToast('Please enter the writer / author name.');
+                  window.alert('Please enter the writer / author name before publishing.');
+                  return;
+                }
+                const resolvedCoverImage = (articlePhotoPreview || newArticle.coverImage || (newArticle.galleryImages?.[0]) || '').trim();
+                if (!resolvedCoverImage) {
+                  showToast('Please add a cover image before publishing this news article.');
+                  window.alert('Please add a cover image before publishing this news article.');
+                  return;
+                }
+                const isDakoreByline = enteredAuthorName.toLowerCase().includes('dakore');
                 const slug = newArticle.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || `story-${Date.now()}`;
                 const chosenCat = CATEGORIES.find(c => c.slug === newArticle.categorySlug) || { name: 'National Security', slug: 'national-security' };
                 const article = {
@@ -2955,14 +2993,14 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                   categorySlug: chosenCat.slug,
                   categoryName: chosenCat.name,
                   author: {
-                    name: newArticle.authorName || user?.fullName || user?.displayName || 'Lady Dakore Ekpendu',
-                    role: newArticle.authorRole || user?.bio || 'Executive Director & Chief Editor',
-                    avatar: user?.avatar || '',
-                    email: user?.email || 'Ekpendudakore@gmail.com'
+                    name: enteredAuthorName,
+                    role: (newArticle.authorRole || '').trim() || (isDakoreByline ? (user?.bio || 'Executive Director & Chief Editor') : 'Intelligence Correspondent'),
+                    avatar: isDakoreByline ? (user?.avatar || '') : '',
+                    email: isDakoreByline ? (user?.email || 'Ekpendudakore@gmail.com') : ''
                   },
-                  authorEmail: (user?.email || 'Ekpendudakore@gmail.com').toLowerCase(),
+                  authorEmail: isDakoreByline ? (user?.email || 'Ekpendudakore@gmail.com').toLowerCase() : '',
                   actorEmail: (user?.email || 'Ekpendudakore@gmail.com').toLowerCase(),
-                  coverImage: articlePhotoPreview || newArticle.coverImage || (newArticle.galleryImages?.[0]) || 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80',
+                  coverImage: resolvedCoverImage,
                   galleryImages: newArticle.galleryImages || [],
                   coverCaption: newArticle.coverCaption || 'Public Intel Security Africa field lens.',
                   videoUrl: articleVideoPreview || newArticle.videoUrl || '',
@@ -3018,8 +3056,8 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                   categorySlug: 'national-security',
                   excerpt: '',
                   content: '',
-                  authorName: 'Lady Dakore Ekpendu',
-                  authorRole: 'Executive Director & Chief Editor',
+                  authorName: '',
+                  authorRole: '',
                   coverImage: '',
                   galleryImages: [],
                   coverCaption: 'Public Intel Security Africa field lens.',
@@ -3027,6 +3065,7 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                   videoCaption: '',
                   audioUrl: '',
                   audioCaption: '',
+                  externalLink: '',
                   isBreaking: false,
                   isSpecialReport: false,
                   region: 'West Africa',
@@ -3108,10 +3147,12 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                    Author / Lead Investigator
+                    Author / Lead Investigator *
                   </label>
                   <input
                     type="text"
+                    required
+                    placeholder="Enter writer / author full name (e.g., Chidi Okafor)"
                     value={newArticle.authorName}
                     onChange={(e) => setNewArticle({ ...newArticle, authorName: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold"
@@ -3124,6 +3165,7 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                   </label>
                   <input
                     type="text"
+                    placeholder="e.g., Defense Correspondent / Investigative Fellow"
                     value={newArticle.authorRole}
                     onChange={(e) => setNewArticle({ ...newArticle, authorRole: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700"
@@ -5688,11 +5730,6 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                   avatar: adminProfileForm.avatar
                 });
                 if (res?.success) {
-                  setNewArticle(prev => ({
-                    ...prev,
-                    authorName: adminProfileForm.fullName || adminProfileForm.displayName,
-                    authorRole: adminProfileForm.bio || prev.authorRole
-                  }));
                   setEditorialTeam(prev => prev.map(m =>
                     (m.id === 'team-01' || m.email?.toLowerCase() === 'ekpendudakore@gmail.com')
                       ? { ...m, name: adminProfileForm.fullName || m.name, role: adminProfileForm.bio || m.role, avatar: adminProfileForm.avatar || m.avatar }
@@ -7670,11 +7707,25 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
+                const resolvedEditCover = (editArticlePhotoPreview || editingArticle.coverImage || (editingArticle.galleryImages?.[0]) || '').trim();
+                if (!resolvedEditCover) {
+                  showToast('Please add a cover image before saving this news article.');
+                  window.alert('Please add a cover image before saving this news article.');
+                  return;
+                }
+                const editedAuthorName = (editingArticle.author?.name || '').trim();
+                const isDakoreEditedAuthor = editedAuthorName.toLowerCase().includes('dakore');
                 const updated = {
                   ...editingArticle,
                   isEdit: true,
                   actorEmail: (user?.email || 'Ekpendudakore@gmail.com').toLowerCase(),
-                  coverImage: editArticlePhotoPreview || editingArticle.coverImage || (editingArticle.galleryImages?.[0]) || 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80',
+                  authorEmail: isDakoreEditedAuthor ? (editingArticle.authorEmail || '') : '',
+                  author: {
+                    ...(editingArticle.author || {}),
+                    name: editedAuthorName || 'Public Intel Bureau',
+                    email: isDakoreEditedAuthor ? (editingArticle.author?.email || '') : ''
+                  },
+                  coverImage: resolvedEditCover,
                   galleryImages: editingArticle.galleryImages || [],
                   videoUrl: editArticleVideoPreview || editingArticle.videoUrl || '',
                   audioUrl: editArticleAudioPreview !== null ? editArticleAudioPreview : (editingArticle.audioUrl || ''),
@@ -8257,9 +8308,21 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
               onSubmit={async (e) => {
                 e.preventDefault();
                 if (editingSpecialReport) {
+                  const resolvedReportCover = (editReportPhotoPreview || editingSpecialReport.coverImage || '').trim();
+                  if (!resolvedReportCover) {
+                    showToast('Please add a cover image before saving this special report.');
+                    window.alert('Please add a cover image before saving this special report.');
+                    return;
+                  }
+                  const updatedAuthorName = (editingSpecialReport.leadAuthor || editingSpecialReport.author?.name || '').trim() || 'Public Intel Bureau';
                   const updatedItem = {
                     ...editingSpecialReport,
-                    coverImage: editReportPhotoPreview || editingSpecialReport.coverImage,
+                    leadAuthor: updatedAuthorName,
+                    author: {
+                      ...(editingSpecialReport.author || {}),
+                      name: updatedAuthorName
+                    },
+                    coverImage: resolvedReportCover,
                     isSpecialReport: true
                   };
                   setSpecialReportsList(specialReportsList.map(r => r.id === editingSpecialReport.id ? updatedItem : r));
@@ -8275,6 +8338,13 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                   showToast(`Special Report "${editingSpecialReport.title}" updated and synced live!`);
                   setEditingSpecialReport(null);
                 } else {
+                  const resolvedNewReportCover = (specialReportPhotoPreview || newSpecialReport.coverImage || '').trim();
+                  if (!resolvedNewReportCover) {
+                    showToast('Please add a cover image before publishing this special report.');
+                    window.alert('Please add a cover image before publishing this special report.');
+                    return;
+                  }
+                  const reportAuthorName = (newSpecialReport.leadAuthor || '').trim() || 'Public Intel Bureau';
                   const rep = {
                     id: `sr-${Date.now()}`,
                     title: newSpecialReport.title,
@@ -8282,18 +8352,18 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                     category: newSpecialReport.category || 'National Security',
                     pillar: newSpecialReport.pillar || 'Defense & Sovereignty',
                     classification: newSpecialReport.classification || 'Investigative Dossier',
-                    leadAuthor: newSpecialReport.leadAuthor || 'Lady Dakore Ekpendu',
+                    leadAuthor: reportAuthorName,
                     authorRole: newSpecialReport.authorRole || 'Lead Strategic Investigator',
                     readTime: newSpecialReport.readTime || '15 min read',
                     excerpt: newSpecialReport.excerpt,
                     content: newSpecialReport.content,
                     publishedAt: new Date().toISOString().split('T')[0],
-                    coverImage: specialReportPhotoPreview || newSpecialReport.coverImage || '',
+                    coverImage: resolvedNewReportCover,
                     pdfUrl: newSpecialReport.pdfUrl || 'https://publicintel.africa/dossiers/investigation.pdf',
                     isSpecialReport: true,
                     isRealUpload: true,
                     author: {
-                      name: newSpecialReport.leadAuthor || 'Lady Dakore Ekpendu',
+                      name: reportAuthorName,
                       role: newSpecialReport.authorRole || 'Editor-in-Chief & Lead Investigator',
                       avatar: ''
                     }

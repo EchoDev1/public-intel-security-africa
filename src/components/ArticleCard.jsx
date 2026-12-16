@@ -3,13 +3,73 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Clock, Globe, ArrowUpRight, Shield, Flame, Play, Headphones } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Clock, Globe, ArrowUpRight, Shield, Flame, Play, Headphones, Trash2 } from 'lucide-react';
 import { getSectionIncomingTitle, getSectionIncomingCompact } from '@/lib/utils/sectionBanners';
+import { useAuth } from '@/context/AuthContext';
 
 export default function ArticleCard({ article, layout = 'standard' }) {
   const [imageError, setImageError] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const router = useRouter();
+  const { user, isLoggedIn } = useAuth();
 
   if (!article) return null;
+
+  const isAdmin = Boolean(
+    isLoggedIn && (user?.role === 'admin' || user?.email?.toLowerCase() === 'ekpendudakore@gmail.com')
+  );
+
+  const handleAdminDelete = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (isDeleting) return;
+    if (!window.confirm(`Delete "${article.title}" permanently from this section and the platform?`)) return;
+    setIsDeleting(true);
+    const targetId = article.id || article.slug;
+    const targetSlug = article.slug || article.id;
+    try {
+      const actor = user?.email || 'Ekpendudakore@gmail.com';
+      const res = await fetch(
+        `/api/articles?id=${encodeURIComponent(targetId)}&slug=${encodeURIComponent(targetSlug)}&actorEmail=${encodeURIComponent(actor)}`,
+        { method: 'DELETE', cache: 'no-store' }
+      );
+      const data = await res.json();
+      if (res.ok && data?.success) {
+        try {
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('pisa_articles_updated', {
+              detail: {
+                articles: data.articles,
+                isDummyPurged: Boolean(data.isDummyPurged),
+                deletedDummyIds: data.deletedDummyIds || [],
+                deletedId: targetId,
+                deletedSlug: targetSlug
+              }
+            }));
+            if ('BroadcastChannel' in window) {
+              const bc = new BroadcastChannel('pisa_articles_channel');
+              bc.postMessage({
+                articles: data.articles,
+                isDummyPurged: Boolean(data.isDummyPurged),
+                deletedDummyIds: data.deletedDummyIds || [],
+                deletedId: targetId,
+                deletedSlug: targetSlug
+              });
+              bc.close();
+            }
+          }
+        } catch (_) {}
+        router.refresh();
+      } else {
+        window.alert(data?.error || 'Could not delete article.');
+      }
+    } catch (_) {
+      window.alert('Network error deleting article.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const isSeedArticle = Boolean(
     !article.id ||
@@ -71,10 +131,23 @@ export default function ArticleCard({ article, layout = 'standard' }) {
               {article.title}
             </h4>
           </div>
-          <div className="flex items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400 mt-2 font-medium">
-            <span>{article.readTime}</span>
-            <span>•</span>
-            <span>{article.region}</span>
+          <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400 mt-2 font-medium">
+            <div className="flex items-center gap-2">
+              <span>{article.readTime}</span>
+              <span>•</span>
+              <span>{article.region}</span>
+            </div>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={handleAdminDelete}
+                disabled={isDeleting}
+                title="Admin: Delete article from this section"
+                className="p-1 rounded bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 hover:bg-red-600 hover:text-white border border-red-200 dark:border-red-900 transition-colors"
+              >
+                <Trash2 className="w-3 h-3" />
+              </button>
+            )}
           </div>
         </div>
       </Link>
@@ -201,13 +274,26 @@ export default function ArticleCard({ article, layout = 'standard' }) {
             </span>
           </div>
 
-          <Link
-            href={`/article/${article.slug}`}
-            className="text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 font-bold text-xs uppercase tracking-wider flex items-center gap-1 transition-colors"
-          >
-            <span>Read Dossier</span>
-            <ArrowUpRight className="w-3 h-3" />
-          </Link>
+          <div className="flex items-center gap-2">
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={handleAdminDelete}
+                disabled={isDeleting}
+                title="Admin: Delete this article permanently"
+                className="p-1.5 rounded-lg bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 hover:bg-red-600 hover:text-white border border-red-200 dark:border-red-900 transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <Link
+              href={`/article/${article.slug}`}
+              className="text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 font-bold text-xs uppercase tracking-wider flex items-center gap-1 transition-colors"
+            >
+              <span>Read Dossier</span>
+              <ArrowUpRight className="w-3 h-3" />
+            </Link>
+          </div>
         </div>
       </div>
     </article>

@@ -263,6 +263,12 @@ export default function DashboardPage() {
       return;
     }
 
+    const resolvedCoverImage = (journalistForm.coverImage || journalistForm.galleryImages?.[0] || '').trim();
+    if (!resolvedCoverImage) {
+      setNewsroomFeedback({ type: 'error', text: 'Please add a cover image before publishing this news article.' });
+      return;
+    }
+
     const chosenCat = CATEGORIES.find((c) => c.slug === journalistForm.categorySlug) || {
       name: 'National Security',
       slug: 'national-security'
@@ -290,7 +296,7 @@ export default function DashboardPage() {
         avatar: profile.avatar || user.avatar || '',
         email: user.email.toLowerCase()
       },
-      coverImage: journalistForm.coverImage || (journalistForm.galleryImages?.[0]) || 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80',
+      coverImage: resolvedCoverImage,
       galleryImages: journalistForm.galleryImages || [],
       coverCaption: 'Public Intel Security Africa Verified Dispatch.',
       videoUrl: journalistForm.videoUrl || '',

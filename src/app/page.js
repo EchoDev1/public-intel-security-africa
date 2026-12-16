@@ -33,18 +33,11 @@ export default async function HomePage() {
   const realArticles = articles.filter(a => a && a.isRealUpload);
 
   // Special Reports / Featured investigations grid:
-  // Real articles get priority so they appear prominently right beneath Hero
-  let specialReports = [];
-  if (realArticles.length > 0) {
-    const realSpecial = realArticles.filter(a => a.isSpecialReport);
-    const otherReal = realArticles.filter(a => !a.isSpecialReport);
-    specialReports = [...realSpecial, ...otherReal];
-  }
-  if (specialReports.length < 3) {
-    const dummySpecial = articles.filter(a => !a.isRealUpload && a.isSpecialReport);
-    const remaining = dummySpecial.slice(0, 3 - specialReports.length);
-    specialReports = [...specialReports, ...remaining];
-  }
+  // Only include articles explicitly marked as Special Investigative Reports,
+  // prioritizing real uploads so Homepage and /special-reports always match.
+  const realSpecial = realArticles.filter(a => a.isSpecialReport);
+  const otherSpecial = articles.filter(a => !a.isRealUpload && a.isSpecialReport);
+  let specialReports = [...realSpecial, ...otherSpecial];
   if (specialReports.length === 0) {
     specialReports = articles.slice(0, 3);
   }

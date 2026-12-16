@@ -74,6 +74,16 @@ export async function POST(request) {
       );
     }
 
+    const resolvedCover = String(
+      body.coverImage || body.image || (Array.isArray(body.galleryImages) ? body.galleryImages[0] : '') || ''
+    ).trim();
+    if (!resolvedCover) {
+      return NextResponse.json(
+        { error: 'A cover image is required. Please add an image before publishing.' },
+        { status: 400 }
+      );
+    }
+
     const actorEmail = (body.actorEmail || body.authorEmail || body.author?.email || '').trim().toLowerCase();
     const isEdit = Boolean(body.isEdit);
 
