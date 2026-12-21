@@ -876,34 +876,34 @@ By expanding bilateral central bank swap lines and clearing cross-border trade d
 ];
 
 export function getArticleBySlug(slug) {
-  return ARTICLES.find(art => art.slug === slug);
+  return SEED_ARTICLES.find(art => art.slug === slug);
 }
 
 export function getArticlesByCategory(categorySlug) {
-  return ARTICLES.filter(art => art.categorySlug === categorySlug);
+  return SEED_ARTICLES.filter(art => art.categorySlug === categorySlug);
 }
 
 export function getWorldNewsArticles() {
-  return ARTICLES.filter(art => art.categorySlug === 'world-news');
+  return SEED_ARTICLES.filter(art => art.categorySlug === 'world-news');
 }
 
 export function getEconomicSecurityArticles() {
-  return ARTICLES.filter(art => art.categorySlug === 'economic-and-financial-security');
+  return SEED_ARTICLES.filter(art => art.categorySlug === 'economic-and-financial-security');
 }
 
 export function getSpecialReports() {
-  return ARTICLES.filter(art => art.isSpecialReport);
+  return SEED_ARTICLES.filter(art => art.isSpecialReport);
 }
 
 export function getBreakingNews() {
-  return ARTICLES.filter(art => art.isBreaking);
+  return SEED_ARTICLES.filter(art => art.isBreaking);
 }
 
 export function getFeaturedArticles() {
-  return ARTICLES.filter(art => art.isFeatured);
+  return SEED_ARTICLES.filter(art => art.isFeatured);
 }
 
 export function getTopIntelStories() {
   // Returns top trending intelligence stories with priority focus on Nigeria & Africa
-  return ARTICLES.slice(0, 5);
+  return SEED_ARTICLES.slice(0, 5);
 }

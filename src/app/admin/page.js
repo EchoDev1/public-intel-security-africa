@@ -1962,6 +1962,22 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const [sqlCopied, setSqlCopied] = useState(false);
+
+  const copySqlToClipboard = async () => {
+    try {
+      const sqlBlock = document.querySelector('pre code')?.textContent || '';
+      if (sqlBlock && navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(sqlBlock);
+        setSqlCopied(true);
+        showToast('SQL script copied to clipboard.');
+        setTimeout(() => setSqlCopied(false), 2500);
+      }
+    } catch (_) {
+      showToast('Could not copy SQL script.');
+    }
+  };
+
   // Download Master Supabase SQL File
   const downloadMasterSql = () => {
     const sql = `-- =========================================================================
@@ -3215,7 +3231,7 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                         }));
                         return;
                       }
-                      const matchedUser = usersList.find(u => (u.email || '').toLowerCase() === val);
+                      const matchedUser = registeredUsers.find(u => (u.email || '').toLowerCase() === val);
                       const matchedTeam = editorialTeam.find(m => (m.email || '').toLowerCase() === val || m.id === val);
                       const picked = matchedUser || matchedTeam;
                       if (picked) {
@@ -3234,7 +3250,7 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                     <option value="ekpendudakore@gmail.com">
                       {adminProfileForm?.fullName || adminProfileForm?.displayName || user?.fullName || 'Dakore Ekpendu'} (Admin / Chief Editor)
                     </option>
-                    {usersList
+                    {registeredUsers
                       .filter(u => (u.role === 'journalist' || u.role === 'admin') && (u.email || '').toLowerCase() !== 'ekpendudakore@gmail.com')
                       .map(u => (
                         <option key={u.email} value={(u.email || '').toLowerCase()}>
@@ -3244,7 +3260,7 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                     {editorialTeam
                       .filter(m => {
                         const em = (m.email || '').toLowerCase();
-                        return em !== 'ekpendudakore@gmail.com' && !usersList.some(u => (u.email || '').toLowerCase() === em && em !== '');
+                        return em !== 'ekpendudakore@gmail.com' && !registeredUsers.some(u => (u.email || '').toLowerCase() === em && em !== '');
                       })
                       .map(m => (
                         <option key={m.id || m.name} value={(m.email || m.id || '').toLowerCase()}>
@@ -8097,7 +8113,7 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                       }));
                       return;
                     }
-                    const matchedUser = usersList.find(u => (u.email || '').toLowerCase() === val);
+                    const matchedUser = registeredUsers.find(u => (u.email || '').toLowerCase() === val);
                     const matchedTeam = editorialTeam.find(m => (m.email || '').toLowerCase() === val || m.id === val);
                     const picked = matchedUser || matchedTeam;
                     if (picked) {
@@ -8120,7 +8136,7 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                   <option value="ekpendudakore@gmail.com">
                     {adminProfileForm?.fullName || adminProfileForm?.displayName || user?.fullName || 'Dakore Ekpendu'} (Admin / Chief Editor)
                   </option>
-                  {usersList
+                  {registeredUsers
                     .filter(u => (u.role === 'journalist' || u.role === 'admin') && (u.email || '').toLowerCase() !== 'ekpendudakore@gmail.com')
                     .map(u => (
                       <option key={u.email} value={(u.email || '').toLowerCase()}>
@@ -8130,7 +8146,7 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                   {editorialTeam
                     .filter(m => {
                       const em = (m.email || '').toLowerCase();
-                      return em !== 'ekpendudakore@gmail.com' && !usersList.some(u => (u.email || '').toLowerCase() === em && em !== '');
+                      return em !== 'ekpendudakore@gmail.com' && !registeredUsers.some(u => (u.email || '').toLowerCase() === em && em !== '');
                     })
                     .map(m => (
                       <option key={m.id || m.name} value={(m.email || m.id || '').toLowerCase()}>
