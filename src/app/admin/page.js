@@ -69,7 +69,8 @@ import {
   Key,
   Flame,
   Handshake,
-  UserCheck
+  UserCheck,
+  Crop
 } from 'lucide-react';
 import SocialIcon from '@/components/SocialIcon';
 import { CATEGORIES, SPECIALIZED_HUBS } from '@/lib/data/categories';
@@ -78,6 +79,7 @@ import { INITIAL_EYEWITNESS_REPORTS } from '@/lib/data/eyewitness';
 import { TELEVISION_SHOWS, PODCAST_EPISODES, WEBINARS, RADIO_STREAM } from '@/lib/data/multimedia';
 import { parseVideoUrl } from '@/lib/utils/videoEmbed';
 import MultiImageUploader from '@/components/MultiImageUploader';
+import ImageCropperModal from '@/components/ImageCropperModal';
 import AudioRecorderUploader from '@/components/AudioRecorderUploader';
 import { TRAINING_COURSES } from '@/lib/data/training';
 import { WOMEN_IN_SECURITY_PROFILES } from '@/lib/data/womenInSecurity';
@@ -201,6 +203,7 @@ export default function AdminDashboardPage() {
   const [publishingArticle, setPublishingArticle] = useState(false);
   const [editingArticle, setEditingArticle] = useState(null);
   const [editArticlePhotoPreview, setEditArticlePhotoPreview] = useState(null);
+  const [cropMainImageTarget, setCropMainImageTarget] = useState(null);
   const [editArticleVideoPreview, setEditArticleVideoPreview] = useState(null);
   const [editArticleAudioPreview, setEditArticleAudioPreview] = useState(null);
 
@@ -843,7 +846,7 @@ export default function AdminDashboardPage() {
     clearance: 'Level 3 Analyst Clearance',
     beats: '',
     status: 'Active',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80',
+    avatar: '',
     email: ''
   });
   const [editingTeamMember, setEditingTeamMember] = useState(null);
@@ -2908,7 +2911,18 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
 
                             <button
                               onClick={() => {
-                                setEditingArticle({ ...art });
+                                const dummyIds = ['1573496359142', '1507003211169', '1534528741775', '1500648767791', '1544005313'];
+                                const rawAv = art.author?.avatar || '';
+                                const isDummyAv = dummyIds.some(d => rawAv.includes(d));
+                                const isDakoreEd = (art.author?.name || '').toLowerCase().includes('dakore');
+                                const cleanAvatar = !isDummyAv && rawAv ? rawAv : (isDakoreEd ? (adminProfileForm?.avatar || user?.avatar || '') : '');
+                                setEditingArticle({
+                                  ...art,
+                                  author: {
+                                    ...(art.author || {}),
+                                    avatar: cleanAvatar
+                                  }
+                                });
                                 setEditArticlePhotoPreview(art.coverImage || null);
                                 setEditArticleVideoPreview(art.videoUrl || null);
                               }}
@@ -3323,15 +3337,96 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                 />
               </div>
 
-              {/* Media Section: Photos, Videos & Audios */}
+              {/* Media Section: Main News Image, Extra Gallery, Videos & Audios */}
               <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-4">
                 <h4 className="font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
                   <ImageIcon className="w-4 h-4" />
-                  <span>Media Studio: Cover Photo, Video & Audio Briefing Attachment</span>
+                  <span>Media Studio: Main News Image, Extra Gallery, Video & Audio</span>
                 </h4>
 
+                {/* Dedicated Main News Image (Accompanying Write-Up) */}
+                <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-amber-500/40 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="font-bold text-slate-900 dark:text-white text-xs uppercase tracking-wider block">
+                        Main News Headline Image * (Accompanies Write-Up)
+                      </span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Upload, change, delete, or crop the primary headline photo to fit 16:9 screens cleanly.
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] flex items-center gap-1">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{(articlePhotoPreview || newArticle.coverImage) ? 'Change Image' : 'Upload Main Image'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => handlePhotoUpload(
+                            e,
+                            (url) => {
+                              setArticlePhotoPreview(url);
+                              setCropMainImageTarget({ mode: 'create', src: url });
+                            },
+                            (url) => setNewArticle((prev) => ({ ...prev, coverImage: url }))
+                          )}
+                        />
+                      </label>
+                      {(articlePhotoPreview || newArticle.coverImage) && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setCropMainImageTarget({ mode: 'create', src: articlePhotoPreview || newArticle.coverImage })}
+                            className="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-800 hover:bg-slate-700 text-white font-bold text-[11px] flex items-center gap-1"
+                          >
+                            <Crop className="w-3.5 h-3.5 text-amber-400" />
+                            <span>Crop to Fit (16:9)</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setArticlePhotoPreview(null);
+                              setNewArticle((prev) => ({ ...prev, coverImage: '' }));
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/60 hover:bg-red-600 text-red-700 dark:text-red-300 hover:text-white border border-red-200 dark:border-red-900 font-bold text-[11px] flex items-center gap-1"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Delete</span>
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {(articlePhotoPreview || newArticle.coverImage) ? (
+                    <div className="relative aspect-[16/9] max-h-56 w-full rounded-xl overflow-hidden bg-slate-950 border border-slate-200 dark:border-slate-800">
+                      <img
+                        src={articlePhotoPreview || newArticle.coverImage}
+                        alt="Main headline preview"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  ) : (
+                    <div className="p-4 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-center text-[11px] text-slate-500">
+                      No main headline image selected yet. Upload an image or paste a URL below.
+                    </div>
+                  )}
+
+                  <input
+                    type="text"
+                    placeholder="Or paste main news image URL (https://...)..."
+                    value={newArticle.coverImage || ''}
+                    onChange={(e) => {
+                      setNewArticle((prev) => ({ ...prev, coverImage: e.target.value }));
+                      setArticlePhotoPreview(e.target.value || null);
+                    }}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-[11px]"
+                  />
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {/* 1. Multi-Image Gallery (Up to 10 Photos) */}
+                  {/* 1. Extra Multi-Image Gallery (Up to 10 Photos) */}
                   <MultiImageUploader
                     coverImage={articlePhotoPreview || newArticle.coverImage}
                     galleryImages={newArticle.galleryImages || []}
@@ -8068,6 +8163,19 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                     })}
                     className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs"
                   />
+                  {editingArticle.author?.avatar && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingArticle({
+                        ...editingArticle,
+                        author: { ...(editingArticle.author || {}), avatar: '' }
+                      })}
+                      className="px-2.5 py-2 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 hover:bg-red-600 hover:text-white border border-red-200 dark:border-red-900 font-bold text-xs shrink-0"
+                      title="Remove reporter photo"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -8096,7 +8204,89 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                 />
               </div>
 
-              {/* Media URL and file upload */}
+              {/* Dedicated Main News Image (Accompanying Write-Up) */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-amber-500/40 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <label className="font-bold uppercase tracking-wider text-slate-900 dark:text-white block">
+                      Main News Headline Image * (Accompanies Write-Up)
+                    </label>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Delete, replace, or crop the main news image to fit the screen properly.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] flex items-center gap-1">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{(editArticlePhotoPreview || editingArticle.coverImage) ? 'Change Image' : 'Upload Main Image'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => handlePhotoUpload(
+                          e,
+                          (url) => {
+                            setEditArticlePhotoPreview(url);
+                            setCropMainImageTarget({ mode: 'edit', src: url });
+                          },
+                          (url) => setEditingArticle((prev) => ({ ...prev, coverImage: url }))
+                        )}
+                      />
+                    </label>
+                    {(editArticlePhotoPreview || editingArticle.coverImage) && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setCropMainImageTarget({ mode: 'edit', src: editArticlePhotoPreview || editingArticle.coverImage })}
+                          className="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white font-bold text-[11px] flex items-center gap-1"
+                        >
+                          <Crop className="w-3.5 h-3.5 text-amber-400" />
+                          <span>Crop to Fit (16:9)</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditArticlePhotoPreview(null);
+                            setEditingArticle((prev) => ({ ...prev, coverImage: '' }));
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/60 hover:bg-red-600 text-red-700 dark:text-red-300 hover:text-white border border-red-200 dark:border-red-900 font-bold text-[11px] flex items-center gap-1"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Delete Main Image</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {(editArticlePhotoPreview || editingArticle.coverImage) ? (
+                  <div className="relative aspect-[16/9] max-h-56 w-full rounded-xl overflow-hidden bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <img
+                      src={editArticlePhotoPreview || editingArticle.coverImage}
+                      alt="Main news image preview"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-xl border border-dashed border-red-300 dark:border-red-800 bg-red-50/40 dark:bg-red-950/20 text-center text-[11px] text-red-600 dark:text-red-400 font-semibold">
+                    Main news image deleted. Please upload or paste a new main image before saving.
+                  </div>
+                )}
+
+                <input
+                  type="text"
+                  placeholder="Or paste new main news image URL (https://...)..."
+                  value={editArticlePhotoPreview || editingArticle.coverImage || ''}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setEditArticlePhotoPreview(val || null);
+                    setEditingArticle((prev) => ({ ...prev, coverImage: val }));
+                  }}
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-mono text-[11px]"
+                />
+              </div>
+
+              {/* Extra Gallery Images & Video Upload */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <MultiImageUploader
                   coverImage={editArticlePhotoPreview || editingArticle.coverImage || ''}
@@ -9439,6 +9629,38 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
             </form>
           </div>
         </div>
+      )}
+
+      {cropMainImageTarget && (
+        <ImageCropperModal
+          imageSrc={cropMainImageTarget.src}
+          onCancel={() => setCropMainImageTarget(null)}
+          onCropComplete={async ({ blob, dataUrl }) => {
+            let finalUrl = dataUrl;
+            if (blob) {
+              try {
+                const croppedFile = new File([blob], `main-news-crop-${Date.now()}.jpg`, { type: 'image/jpeg' });
+                const formData = new FormData();
+                formData.append('file', croppedFile);
+                const res = await fetch('/api/upload', { method: 'POST', body: formData });
+                const data = await res.json();
+                if (data?.success && data?.url) {
+                  finalUrl = data.url;
+                }
+              } catch (_) {}
+            }
+            if (cropMainImageTarget.mode === 'edit') {
+              setEditArticlePhotoPreview(finalUrl);
+              setEditingArticle((prev) => prev ? { ...prev, coverImage: finalUrl } : prev);
+            } else {
+              setArticlePhotoPreview(finalUrl);
+              setNewArticle((prev) => ({ ...prev, coverImage: finalUrl }));
+            }
+            setCropMainImageTarget(null);
+            showToast('Main news image cropped to 16:9 and ready!');
+          }}
+          title="Crop Main News Image (16:9)"
+        />
       )}
 
     </div>

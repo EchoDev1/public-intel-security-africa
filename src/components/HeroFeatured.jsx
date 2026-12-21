@@ -41,7 +41,7 @@ const SEED_HERO_STORIES = [
     author: {
       name: 'Capt. (Ret.) Tariq Adeleke',
       role: 'Senior Naval & Littoral Security Analyst',
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80'
+      avatar: ''
     },
     isRealUpload: false
   },
@@ -63,7 +63,7 @@ const SEED_HERO_STORIES = [
     author: {
       name: 'Dr. Amina Touré',
       role: 'Director of Sahelian Security & Conflict Studies',
-      avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=200&q=80'
+      avatar: ''
     },
     isRealUpload: false
   },
@@ -85,7 +85,7 @@ const SEED_HERO_STORIES = [
     author: {
       name: 'Farida Al-Mansoor',
       role: 'Chief Cyber Threat Intelligence Analyst',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
+      avatar: ''
     },
     isRealUpload: false
   },
@@ -107,7 +107,7 @@ const SEED_HERO_STORIES = [
     author: {
       name: 'Tsegaye Gebreselassie',
       role: 'Food & Agricultural Security Analyst',
-      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80'
+      avatar: ''
     },
     isRealUpload: false
   },
@@ -129,7 +129,7 @@ const SEED_HERO_STORIES = [
     author: {
       name: 'Jerome Mukendi',
       role: 'Critical Resources Security Correspondent',
-      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80'
+      avatar: ''
     },
     isRealUpload: false
   },
@@ -151,7 +151,7 @@ const SEED_HERO_STORIES = [
     author: {
       name: 'Dr. Kwesi Appiah',
       role: 'Electoral Integrity Lead',
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80'
+      avatar: ''
     },
     isRealUpload: false
   },
@@ -173,7 +173,7 @@ const SEED_HERO_STORIES = [
     author: {
       name: 'Brig. Gen. (Ret.) Sarah Mwangi',
       role: 'Senior Advisor on Women, Peace & Security',
-      avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=200&q=80'
+      avatar: ''
     },
     isRealUpload: false
   }

@@ -34,6 +34,21 @@ const META_FILE = path ? path.join(DATA_DIR, 'articles_meta.json') : '';
 
 const CATEGORY_FALLBACK_IMAGE = '/images/logo/logo-dark.png';
 
+const DUMMY_AVATAR_IDS = [
+  '1573496359142',
+  '1507003211169',
+  '1534528741775',
+  '1500648767791',
+  '1544005313'
+];
+
+function isDummyAvatarUrl(url) {
+  if (!url || typeof url !== 'string') return true;
+  const trimmed = url.trim();
+  if (!trimmed) return true;
+  return DUMMY_AVATAR_IDS.some((id) => trimmed.includes(id));
+}
+
 // In-memory cache across serverless / Node lifecycle
 let memoryRealArticles = [];
 let memoryMeta = { isDummyPurged: false, deletedDummyIds: [] };
@@ -61,7 +76,7 @@ function mapSupabaseRow(item) {
     author: {
       name: item.author_name || 'Public Intel Bureau',
       role: item.author_role || 'Intelligence Correspondent',
-      avatar: item.author_avatar || '',
+      avatar: isDummyAvatarUrl(item.author_avatar) ? '' : item.author_avatar.trim(),
       email: item.author_email || ''
     },
     authorEmail: item.author_email || item.authorEmail || '',
@@ -248,21 +263,24 @@ async function enrichArticles(articles) {
         )
       : (isDakoreAuthor ? editorialAdmin : null);
 
-    const resolvedProfileAvatar =
+    const rawResolvedAvatar =
       matchedProfile?.avatar ||
       matchedTeamMember?.avatar ||
       (isDakoreAuthor ? editorialAdmin?.avatar : '') ||
       '';
+    const resolvedProfileAvatar = isDummyAvatarUrl(rawResolvedAvatar) ? '' : rawResolvedAvatar.trim();
+    const currentAvatar = isDummyAvatarUrl(merged.author?.avatar) ? '' : merged.author.avatar.trim();
+    const finalAvatar = isDakoreAuthor
+      ? (resolvedProfileAvatar || currentAvatar)
+      : (currentAvatar || resolvedProfileAvatar);
 
-    if (matchedProfile || resolvedProfileAvatar) {
-      merged.author = {
-        ...(merged.author || {}),
-        ...(resolvedProfileAvatar && !merged.author?.avatar ? { avatar: resolvedProfileAvatar } : {}),
-        ...(!rawAuthorName && (matchedProfile?.fullName || matchedProfile?.displayName)
-          ? { name: matchedProfile.fullName || matchedProfile.displayName }
-          : {})
-      };
-    }
+    merged.author = {
+      ...(merged.author || {}),
+      avatar: finalAvatar,
+      ...(!rawAuthorName && (matchedProfile?.fullName || matchedProfile?.displayName)
+        ? { name: matchedProfile.fullName || matchedProfile.displayName }
+        : {})
+    };
 
     return merged;
   });

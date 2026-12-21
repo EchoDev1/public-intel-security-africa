@@ -10,7 +10,7 @@ export const SEED_ARTICLES = [
     author: {
       name: 'Capt. (Ret.) Tariq Adeleke',
       role: 'Senior Naval & Littoral Security Analyst',
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80',
+      avatar: '',
     },
     coverImage: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=1600&q=80',
     coverCaption: 'Nigerian and regional naval patrol vessels securing maritime crude and shipping corridors in the Gulf of Guinea. Photo: Public Intel Africa.',
@@ -67,7 +67,7 @@ Beyond preventing maritime kidnap-for-ransom operations, this security hardening
     author: {
       name: 'Dr. Amina Touré',
       role: 'Director of Sahelian Security & Conflict Studies',
-      avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=200&q=80',
+      avatar: '',
     },
     coverImage: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1600&q=80',
     coverCaption: 'Tactical security forces and rapid response units operating in northern border zones. Photo: Public Intel Africa.',
@@ -119,7 +119,7 @@ The integration of artificial intelligence in threat classification has introduc
     author: {
       name: 'Jerome Mukendi',
       role: 'Critical Resources & Infrastructure Security Correspondent',
-      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80',
+      avatar: '',
     },
     coverImage: 'https://images.unsplash.com/photo-1547471080-7cc2caa01a7e?auto=format&fit=crop&w=1600&q=80',
     coverCaption: 'Critical mineral transport lines and infrastructure routes across Central Africa. Photo: Public Intel Africa.',
@@ -168,7 +168,7 @@ To counter organized criminal syndicates specializing in high-value mineral hija
     author: {
       name: 'Farida Al-Mansoor',
       role: 'Chief Cyber Threat Intelligence Analyst',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+      avatar: '',
     },
     coverImage: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=1600&q=80',
     coverCaption: 'High-security financial cybersecurity operations center monitoring banking infrastructure in Lagos and Nairobi. Photo: Public Intel Africa.',
@@ -216,7 +216,7 @@ Unlike previous isolated cyber incidents where commercial institutions hesitated
     author: {
       name: 'Dr. Ousmane Diallo',
       role: 'Forensic Science & Criminology Specialist',
-      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80',
+      avatar: '',
     },
     coverImage: 'https://images.unsplash.com/photo-1579154204601-01588f351e67?auto=format&fit=crop&w=1600&q=80',
     coverCaption: 'High-precision molecular analysis in a modern forensic science laboratory. Photo: Unsplash.',
@@ -262,7 +262,7 @@ By extracting micro-samples of calcium carbonate and keratin from seized organic
     author: {
       name: 'Hajia Fatima Bukar',
       role: 'Environmental Security & Peacebuilding Fellow',
-      avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80',
+      avatar: '',
     },
     coverImage: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1600&q=80',
     coverCaption: 'Restoration of water basins and ecological buffer zones in the Sahel and Lake Chad. Photo: Unsplash.',
@@ -308,7 +308,7 @@ Recognizing that military kinetic action alone could not resolve a crisis rooted
     author: {
       name: 'Brigadier General (Ret.) Sarah Mwangi',
       role: 'Senior Advisor on Women, Peace & Security',
-      avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=200&q=80',
+      avatar: '',
     },
     coverImage: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1600&q=80',
     coverCaption: 'Senior female defense officials and peace negotiators during strategic security consultations. Photo: Unsplash.',
@@ -356,7 +356,7 @@ In many conflict-affected African rural communities, cultural and social barrier
     author: {
       name: 'Dr. Kwesi Appiah',
       role: 'Democratic Governance & Electoral Integrity Lead',
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80',
+      avatar: '',
     },
     coverImage: 'https://images.unsplash.com/photo-1540910419892-4a36d2c3266c?auto=format&fit=crop&w=1600&q=80',
     coverCaption: 'Voters casting ballots and security personnel maintaining peaceful oversight at polling precincts. Photo: Unsplash.',
@@ -403,7 +403,7 @@ To confront this dual threat of physical sabotage and digital cognitive warfare,
     author: {
       name: 'Tsegaye Gebreselassie',
       role: 'Food & Agricultural Security Analyst',
-      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80',
+      avatar: '',
     },
     coverImage: 'https://images.unsplash.com/photo-1508614589041-895b88991e3e?auto=format&fit=crop&w=1600&q=80',
     coverCaption: 'High-yield grain production and agricultural resilience in Northern Nigeria and Eastern Africa. Photo: Public Intel Africa.',
@@ -445,7 +445,7 @@ Through the integration of satellite multispectral soil moisture analysis and di
     author: {
       name: 'Dr. Chidi Okafor',
       role: 'Emerging Defense Tech & Ethics Fellow',
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80',
+      avatar: '',
     },
     coverImage: 'https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&fit=crop&w=1600&q=80',
     coverCaption: 'High-tech defense monitoring operations room and surveillance datalinks. Photo: Public Intel Africa.',
@@ -487,7 +487,7 @@ By prioritizing ethical transparency, open-source auditing, and strict civilian 
     author: {
       name: 'Amb. David K. Mensah',
       role: 'Senior Fellow for Multilateral Affairs & Global Security',
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80',
+      avatar: '',
     },
     coverImage: 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1600&q=80',
     coverCaption: 'United Nations Security Council chambers during deliberations on international maritime shipping lanes. Photo: Unsplash.',
@@ -538,7 +538,7 @@ Under the new operational doctrine:
     author: {
       name: 'Elena Rostova',
       role: 'International Cyber Warfare & Threat Intelligence Correspondent',
-      avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=200&q=80',
+      avatar: '',
     },
     coverImage: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=1600&q=80',
     coverCaption: 'High-security cybersecurity command center monitoring orbital uplink telemetry. Photo: Unsplash.',
@@ -584,7 +584,7 @@ Commercial satellite fleet operators worked side-by-side with national cyber com
     author: {
       name: 'Dr. Aris Thorne',
       role: 'Arms Control & Global Non-Proliferation Fellow',
-      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80',
+      avatar: '',
     },
     coverImage: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1600&q=80',
     coverCaption: 'Advanced orbital earth-observation and non-proliferation telemetry analysis. Photo: Unsplash.',
@@ -626,7 +626,7 @@ Equipped with shortwave infrared and thermal radiometers, international satellit
     author: {
       name: 'Leila Benali',
       role: 'Diplomatic Security & International Humanitarian Law Analyst',
-      avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80',
+      avatar: '',
     },
     coverImage: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1600&q=80',
     coverCaption: 'International diplomats and delegates at the Palais des Nations in Geneva. Photo: Unsplash.',
@@ -668,7 +668,7 @@ The Geneva Sanctuary Protocol establishes an uncompromised legal perimeter: life
     author: {
       name: 'Julian Sterling',
       role: 'Naval Strategy & Geopolitics Correspondent',
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80',
+      avatar: '',
     },
     coverImage: 'https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?auto=format&fit=crop&w=1600&q=80',
     coverCaption: 'Multinational naval task force conducting joint search-and-interdiction maneuvers in open sea lanes. Photo: Unsplash.',
@@ -710,7 +710,7 @@ During the Inter-Oceanic Defense Summit, participating naval chiefs agreed on st
     author: {
       name: 'Dr. Chidi Okafor',
       role: 'Emerging Defense Tech & Global Ethics Fellow',
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80',
+      avatar: '',
     },
     coverImage: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1600&q=80',
     coverCaption: 'High-tech military research facility evaluating autonomous software decision matrices. Photo: Unsplash.',
@@ -752,7 +752,7 @@ The Singapore Accord mandates that no kinetic weapon release may ever be delegat
     author: {
       name: 'Adeola Adelekan',
       role: 'Lead Financial Intelligence & Economic Sovereignty Analyst',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+      avatar: '',
     },
     coverImage: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=1600&q=80',
     coverCaption: 'Financial intelligence analysis terminal tracking sovereign capital movements and trade corridor clearing. Photo: Unsplash.',
@@ -800,7 +800,7 @@ By cross-referencing global commodity spot benchmarks with real-time bill-of-lad
     author: {
       name: 'Jerome Mukendi',
       role: 'Critical Resources & Infrastructure Security Correspondent',
-      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80',
+      avatar: '',
     },
     coverImage: 'https://images.unsplash.com/photo-1578328819058-b69f3a3b0f6b?auto=format&fit=crop&w=1600&q=80',
     coverCaption: 'High-security mineral processing and export verification terminal in Central Africa. Photo: Unsplash.',
@@ -842,7 +842,7 @@ Under the new Mineral Sovereignty Compact, sovereign states have shifted from ra
     author: {
       name: 'Dr. Kwesi Appiah',
       role: 'Macroeconomic Security & Trade Governance Director',
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80',
+      avatar: '',
     },
     coverImage: 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&w=1600&q=80',
     coverCaption: 'Central banking currency reserve operations and automated interbank clearing suite. Photo: Unsplash.',
