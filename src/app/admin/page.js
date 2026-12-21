@@ -182,6 +182,7 @@ export default function AdminDashboardPage() {
     authorName: '',
     authorRole: '',
     authorAvatar: '',
+    authorEmail: '',
     coverImage: '',
     galleryImages: [],
     coverCaption: 'Public Intel Security Africa field lens.',
@@ -2997,9 +2998,9 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                     name: enteredAuthorName,
                     role: (newArticle.authorRole || '').trim() || (isDakoreByline ? (user?.bio || 'Executive Director & Chief Editor') : 'Intelligence Correspondent'),
                     avatar: (newArticle.authorAvatar || '').trim() || (isDakoreByline ? (adminProfileForm?.avatar || user?.avatar || '') : ''),
-                    email: isDakoreByline ? (user?.email || 'Ekpendudakore@gmail.com') : ''
+                    email: newArticle.authorEmail || (isDakoreByline ? (user?.email || 'Ekpendudakore@gmail.com') : '')
                   },
-                  authorEmail: isDakoreByline ? (user?.email || 'Ekpendudakore@gmail.com').toLowerCase() : '',
+                  authorEmail: (newArticle.authorEmail || (isDakoreByline ? (user?.email || 'Ekpendudakore@gmail.com') : '')).toLowerCase(),
                   actorEmail: (user?.email || 'Ekpendudakore@gmail.com').toLowerCase(),
                   coverImage: resolvedCoverImage,
                   galleryImages: newArticle.galleryImages || [],
@@ -3060,6 +3061,7 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                   authorName: '',
                   authorRole: '',
                   authorAvatar: '',
+                  authorEmail: '',
                   coverImage: '',
                   galleryImages: [],
                   coverCaption: 'Public Intel Security Africa field lens.',
@@ -3145,33 +3147,97 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                 </div>
               </div>
 
-              {/* Author Credits */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Author / Chief Editor Selection (Admin Only: pick existing journalist or enter custom name) */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 space-y-3">
                 <div className="space-y-1">
-                  <label className="font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                    Author / Lead Investigator *
+                  <label className="font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+                    Pick Existing Journalist / Chief Editor (Optional — Admin Only)
                   </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Enter writer / author full name (e.g., Chidi Okafor)"
-                    value={newArticle.authorName}
-                    onChange={(e) => setNewArticle({ ...newArticle, authorName: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold"
-                  />
+                  <select
+                    value={newArticle.authorEmail || ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (!val) {
+                        setNewArticle(prev => ({ ...prev, authorEmail: '', authorName: '', authorRole: '', authorAvatar: '' }));
+                        return;
+                      }
+                      if (val === 'ekpendudakore@gmail.com') {
+                        setNewArticle(prev => ({
+                          ...prev,
+                          authorEmail: 'ekpendudakore@gmail.com',
+                          authorName: adminProfileForm?.fullName || adminProfileForm?.displayName || user?.fullName || 'Dakore Ekpendu',
+                          authorRole: adminProfileForm?.bio || user?.bio || 'Executive Director & Chief Editor',
+                          authorAvatar: adminProfileForm?.avatar || user?.avatar || ''
+                        }));
+                        return;
+                      }
+                      const matchedUser = usersList.find(u => (u.email || '').toLowerCase() === val);
+                      const matchedTeam = editorialTeam.find(m => (m.email || '').toLowerCase() === val || m.id === val);
+                      const picked = matchedUser || matchedTeam;
+                      if (picked) {
+                        setNewArticle(prev => ({
+                          ...prev,
+                          authorEmail: (picked.email || '').toLowerCase(),
+                          authorName: picked.fullName || picked.displayName || picked.name || '',
+                          authorRole: picked.bio || picked.role || 'Verified Journalist',
+                          authorAvatar: picked.avatar || ''
+                        }));
+                      }
+                    }}
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-semibold"
+                  >
+                    <option value="">-- Enter New / Custom Chief Editor Name Below --</option>
+                    <option value="ekpendudakore@gmail.com">
+                      {adminProfileForm?.fullName || adminProfileForm?.displayName || user?.fullName || 'Dakore Ekpendu'} (Admin / Chief Editor)
+                    </option>
+                    {usersList
+                      .filter(u => (u.role === 'journalist' || u.role === 'admin') && (u.email || '').toLowerCase() !== 'ekpendudakore@gmail.com')
+                      .map(u => (
+                        <option key={u.email} value={(u.email || '').toLowerCase()}>
+                          {u.fullName || u.displayName || u.email} (Verified Journalist)
+                        </option>
+                      ))}
+                    {editorialTeam
+                      .filter(m => {
+                        const em = (m.email || '').toLowerCase();
+                        return em !== 'ekpendudakore@gmail.com' && !usersList.some(u => (u.email || '').toLowerCase() === em && em !== '');
+                      })
+                      .map(m => (
+                        <option key={m.id || m.name} value={(m.email || m.id || '').toLowerCase()}>
+                          {m.name} ({m.role || 'Editorial Board'})
+                        </option>
+                      ))}
+                  </select>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                    Author Role / Title
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g., Defense Correspondent / Investigative Fellow"
-                    value={newArticle.authorRole}
-                    onChange={(e) => setNewArticle({ ...newArticle, authorRole: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700"
-                  />
+                {/* Author Credits */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <label className="font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                      Chief Editor / Author Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Enter writer / chief editor full name (e.g., Chidi Okafor)"
+                      value={newArticle.authorName}
+                      onChange={(e) => setNewArticle({ ...newArticle, authorName: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-semibold"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                      Editor Role / Title
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g., Chief Editor / Defense Correspondent"
+                      value={newArticle.authorRole}
+                      onChange={(e) => setNewArticle({ ...newArticle, authorRole: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -7770,15 +7836,16 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                 }
                 const editedAuthorName = (editingArticle.author?.name || '').trim();
                 const isDakoreEditedAuthor = editedAuthorName.toLowerCase().includes('dakore');
+                const resolvedEditAuthorEmail = editingArticle.authorEmail || editingArticle.author?.email || (isDakoreEditedAuthor ? 'ekpendudakore@gmail.com' : '');
                 const updated = {
                   ...editingArticle,
                   isEdit: true,
                   actorEmail: (user?.email || 'Ekpendudakore@gmail.com').toLowerCase(),
-                  authorEmail: isDakoreEditedAuthor ? (editingArticle.authorEmail || '') : '',
+                  authorEmail: resolvedEditAuthorEmail.toLowerCase(),
                   author: {
                     ...(editingArticle.author || {}),
                     name: editedAuthorName || 'Public Intel Bureau',
-                    email: isDakoreEditedAuthor ? (editingArticle.author?.email || '') : ''
+                    email: resolvedEditAuthorEmail.toLowerCase()
                   },
                   coverImage: resolvedEditCover,
                   galleryImages: editingArticle.galleryImages || [],
@@ -7865,7 +7932,7 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
 
                 <div className="space-y-1">
                   <label className="font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                    Author Credit
+                    Chief Editor / Author Credit
                   </label>
                   <input
                     type="text"
@@ -7877,6 +7944,75 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700"
                   />
                 </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                  Pick Existing Journalist as Chief Editor (Optional — Admin Only)
+                </label>
+                <select
+                  value={editingArticle.authorEmail || editingArticle.author?.email || ''}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (!val) {
+                      setEditingArticle(prev => ({ ...prev, authorEmail: '', author: { ...(prev.author || {}), email: '' } }));
+                      return;
+                    }
+                    if (val === 'ekpendudakore@gmail.com') {
+                      setEditingArticle(prev => ({
+                        ...prev,
+                        authorEmail: 'ekpendudakore@gmail.com',
+                        author: {
+                          ...(prev.author || {}),
+                          name: adminProfileForm?.fullName || adminProfileForm?.displayName || user?.fullName || 'Dakore Ekpendu',
+                          role: adminProfileForm?.bio || user?.bio || 'Executive Director & Chief Editor',
+                          avatar: adminProfileForm?.avatar || user?.avatar || '',
+                          email: 'ekpendudakore@gmail.com'
+                        }
+                      }));
+                      return;
+                    }
+                    const matchedUser = usersList.find(u => (u.email || '').toLowerCase() === val);
+                    const matchedTeam = editorialTeam.find(m => (m.email || '').toLowerCase() === val || m.id === val);
+                    const picked = matchedUser || matchedTeam;
+                    if (picked) {
+                      setEditingArticle(prev => ({
+                        ...prev,
+                        authorEmail: (picked.email || '').toLowerCase(),
+                        author: {
+                          ...(prev.author || {}),
+                          name: picked.fullName || picked.displayName || picked.name || '',
+                          role: picked.bio || picked.role || 'Verified Journalist',
+                          avatar: picked.avatar || '',
+                          email: (picked.email || '').toLowerCase()
+                        }
+                      }));
+                    }
+                  }}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold"
+                >
+                  <option value="">-- Custom / Unlinked Editor Name --</option>
+                  <option value="ekpendudakore@gmail.com">
+                    {adminProfileForm?.fullName || adminProfileForm?.displayName || user?.fullName || 'Dakore Ekpendu'} (Admin / Chief Editor)
+                  </option>
+                  {usersList
+                    .filter(u => (u.role === 'journalist' || u.role === 'admin') && (u.email || '').toLowerCase() !== 'ekpendudakore@gmail.com')
+                    .map(u => (
+                      <option key={u.email} value={(u.email || '').toLowerCase()}>
+                        {u.fullName || u.displayName || u.email} (Verified Journalist)
+                      </option>
+                    ))}
+                  {editorialTeam
+                    .filter(m => {
+                      const em = (m.email || '').toLowerCase();
+                      return em !== 'ekpendudakore@gmail.com' && !usersList.some(u => (u.email || '').toLowerCase() === em && em !== '');
+                    })
+                    .map(m => (
+                      <option key={m.id || m.name} value={(m.email || m.id || '').toLowerCase()}>
+                        {m.name} ({m.role || 'Editorial Board'})
+                      </option>
+                    ))}
+                </select>
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">

@@ -49,6 +49,7 @@ export default function DashboardPage() {
     content: '',
     coverImage: '',
     galleryImages: [],
+    authorAvatar: '',
     videoUrl: '',
     audioUrl: '',
     externalLink: '',
@@ -293,7 +294,7 @@ export default function DashboardPage() {
       author: {
         name: profile.displayName || user.fullName || user.email,
         role: 'Verified Journalist',
-        avatar: profile.avatar || user.avatar || '',
+        avatar: (journalistForm.authorAvatar || '').trim() || profile.avatar || user.avatar || '',
         email: user.email.toLowerCase()
       },
       coverImage: resolvedCoverImage,
@@ -340,6 +341,7 @@ export default function DashboardPage() {
         content: '',
         coverImage: '',
         galleryImages: [],
+        authorAvatar: '',
         videoUrl: '',
         audioUrl: '',
         externalLink: '',
@@ -675,7 +677,7 @@ export default function DashboardPage() {
                           setEditingJournalistArticle(null);
                           setJournalistForm({
                             title: '', subtitle: '', categorySlug: CATEGORIES[0]?.slug || 'national-security',
-                            excerpt: '', content: '', coverImage: '', galleryImages: [], videoUrl: '', audioUrl: '', externalLink: '',
+                            excerpt: '', content: '', coverImage: '', galleryImages: [], authorAvatar: '', videoUrl: '', audioUrl: '', externalLink: '',
                             region: 'West Africa', country: 'Nigeria'
                           });
                         }}
@@ -697,6 +699,60 @@ export default function DashboardPage() {
                   )}
 
                   <form onSubmit={handleJournalistSubmit} className="space-y-4 text-xs">
+                    {/* Chief Editor Section (Auto-assigned to logged-in Journalist; may choose section image or profile photo) */}
+                    <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <label className="font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+                            Chief Editor / Author Profile Image
+                          </label>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            Chief Editor: <span className="font-bold text-slate-800 dark:text-slate-200">{profile.displayName || user?.fullName || user?.email}</span> (automatic)
+                          </p>
+                        </div>
+                        {(profile.avatar || user?.avatar) && (
+                          <button
+                            type="button"
+                            onClick={() => setJournalistForm((prev) => ({ ...prev, authorAvatar: profile.avatar || user?.avatar || '' }))}
+                            className="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800 font-bold text-[11px] hover:bg-amber-200 transition-colors"
+                          >
+                            Use My Profile Picture
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                        {(journalistForm.authorAvatar || profile.avatar || user?.avatar) ? (
+                          <img
+                            src={journalistForm.authorAvatar || profile.avatar || user?.avatar}
+                            alt={profile.displayName || 'Chief Editor'}
+                            className="w-12 h-12 rounded-full object-cover border-2 border-amber-500 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 rounded-full bg-slate-900 border-2 border-amber-600/60 flex items-center justify-center text-amber-500 font-bold shrink-0">
+                            {(profile.displayName || user?.fullName || 'J').charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                        <div className="flex-1 flex flex-col sm:flex-row gap-2">
+                          <label className="cursor-pointer px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-amber-500 font-bold text-xs text-center shrink-0">
+                            <span>Choose Image for Editor Section</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => handleFileUpload(e.target.files?.[0], (url) => setJournalistForm((prev) => ({ ...prev, authorAvatar: url })), true)}
+                            />
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Or paste image URL for editor section..."
+                            value={journalistForm.authorAvatar || ''}
+                            onChange={(e) => setJournalistForm((prev) => ({ ...prev, authorAvatar: e.target.value }))}
+                            className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="space-y-1">
                         <label className="font-bold uppercase text-slate-600 dark:text-slate-300">Headline *</label>
@@ -744,6 +800,60 @@ export default function DashboardPage() {
                         placeholder="Write the full investigative report..."
                         className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
                       />
+                    </div>
+
+                    {/* Chief Editor Section (Auto-assigned to logged-in Journalist; may choose section image or profile photo) */}
+                    <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <label className="font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+                            Chief Editor / Author Profile Image
+                          </label>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            Chief Editor: <span className="font-bold text-slate-800 dark:text-slate-200">{profile.displayName || user?.fullName || user?.email}</span> (automatic)
+                          </p>
+                        </div>
+                        {(profile.avatar || user?.avatar) && (
+                          <button
+                            type="button"
+                            onClick={() => setJournalistForm((prev) => ({ ...prev, authorAvatar: profile.avatar || user?.avatar || '' }))}
+                            className="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800 font-bold text-[11px] hover:bg-amber-200 transition-colors"
+                          >
+                            Use My Profile Picture
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                        {(journalistForm.authorAvatar || profile.avatar || user?.avatar) ? (
+                          <img
+                            src={journalistForm.authorAvatar || profile.avatar || user?.avatar}
+                            alt={profile.displayName || 'Chief Editor'}
+                            className="w-12 h-12 rounded-full object-cover border-2 border-amber-500 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 rounded-full bg-slate-900 border-2 border-amber-600/60 flex items-center justify-center text-amber-500 font-bold shrink-0">
+                            {(profile.displayName || user?.fullName || 'J').charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                        <div className="flex-1 flex flex-col sm:flex-row gap-2">
+                          <label className="cursor-pointer px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-amber-500 font-bold text-xs text-center shrink-0">
+                            <span>Choose Image for Editor Section</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => handleFileUpload(e.target.files?.[0], (url) => setJournalistForm((prev) => ({ ...prev, authorAvatar: url })), true)}
+                            />
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Or paste image URL for editor section..."
+                            value={journalistForm.authorAvatar || ''}
+                            onChange={(e) => setJournalistForm((prev) => ({ ...prev, authorAvatar: e.target.value }))}
+                            className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs"
+                          />
+                        </div>
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -832,6 +942,7 @@ export default function DashboardPage() {
                                   content: art.content || '',
                                   coverImage: art.coverImage || '',
                                   galleryImages: Array.isArray(art.galleryImages) ? art.galleryImages : [],
+                                  authorAvatar: art.author?.avatar || profile.avatar || user?.avatar || '',
                                   videoUrl: art.videoUrl || '',
                                   audioUrl: art.audioUrl || '',
                                   externalLink: art.externalLink || '',
