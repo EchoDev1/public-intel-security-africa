@@ -267,6 +267,7 @@ export default function HeroFeatured({ initialArticles = [] }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isAutoPlaying, setIsAutoPlaying] = useState(true);
   const [savedIds, setSavedIds] = useState([]);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState('');
 
   // Live stories list state
   const [stories, setStories] = useState(() => {
@@ -657,12 +658,23 @@ export default function HeroFeatured({ initialArticles = [] }) {
                 )}
               </div>
 
-              {/* Author & Read Dossier CTA with Official Bureau Badge (No dummy photo) */}
+              {/* Author & Read Dossier CTA with Reporter Profile Image */}
               <div className="pt-4 sm:pt-6 mt-4 sm:mt-6 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
-                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-slate-900 border-2 border-amber-600/70 flex items-center justify-center text-amber-500 shrink-0 shadow-sm">
-                    <ShieldCheck className="w-5 h-5 text-amber-500" />
-                  </div>
+                <div className="flex items-center gap-3 min-w-0">
+                  {activeStory.author?.avatar && activeStory.author.avatar !== failedAvatarUrl ? (
+                    <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden bg-slate-900 border-2 border-amber-600/80 shrink-0 shadow-sm">
+                      <img
+                        src={activeStory.author.avatar}
+                        alt={activeStory.author?.name || 'Reporter'}
+                        onError={() => setFailedAvatarUrl(activeStory.author.avatar)}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-slate-900 border-2 border-amber-600/70 flex items-center justify-center text-amber-500 shrink-0 shadow-sm">
+                      <ShieldCheck className="w-6 h-6 text-amber-500" />
+                    </div>
+                  )}
                   <div className="min-w-0">
                     <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
                       {activeStory.author.name}

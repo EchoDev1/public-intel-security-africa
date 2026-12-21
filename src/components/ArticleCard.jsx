@@ -10,6 +10,7 @@ import { useAuth } from '@/context/AuthContext';
 
 export default function ArticleCard({ article, layout = 'standard' }) {
   const [imageError, setImageError] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const router = useRouter();
   const { user, isLoggedIn } = useAuth();
@@ -263,15 +264,33 @@ export default function ArticleCard({ article, layout = 'standard' }) {
           </p>
         </div>
 
-        {/* Author / Footer info with Official Bureau Badge (No dummy photo) */}
-        <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-full bg-slate-900 border border-amber-600/70 flex items-center justify-center text-amber-500 shrink-0">
-              <Shield className="w-3.5 h-3.5 text-amber-500" />
+        {/* Author / Footer info with Reporter Profile Image */}
+        <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {article.author?.avatar && !avatarError ? (
+              <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-900 border-2 border-amber-600/80 shrink-0 shadow-sm">
+                <img
+                  src={article.author.avatar}
+                  alt={article.author?.name || 'Reporter'}
+                  onError={() => setAvatarError(true)}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ) : (
+              <div className="w-10 h-10 rounded-full bg-slate-900 border-2 border-amber-600/70 flex items-center justify-center text-amber-500 shrink-0 shadow-sm">
+                <Shield className="w-4 h-4 text-amber-500" />
+              </div>
+            )}
+            <div className="min-w-0">
+              <span className="block text-xs text-slate-800 dark:text-slate-200 font-bold truncate max-w-[140px]">
+                {article.author?.name || 'Public Intel Desk'}
+              </span>
+              {article.author?.role && (
+                <span className="block text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[140px]">
+                  {article.author.role}
+                </span>
+              )}
             </div>
-            <span className="text-xs text-slate-700 dark:text-slate-300 font-semibold truncate max-w-[150px]">
-              {article.author?.name || 'Public Intel Desk'}
-            </span>
           </div>
 
           <div className="flex items-center gap-2">

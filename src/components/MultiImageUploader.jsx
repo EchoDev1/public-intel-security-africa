@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Image as ImageIcon, Plus, X, Star, Upload, Loader2 } from 'lucide-react';
+import { Image as ImageIcon, Plus, X, Star, Upload, Loader2, Crop } from 'lucide-react';
+import ImageCropperModal from '@/components/ImageCropperModal';
 
 function compressImageFallback(file, maxWidth = 1280, quality = 0.78) {
   return new Promise((resolve) => {
@@ -56,6 +57,7 @@ export default function MultiImageUploader({
 }) {
   const [urlInput, setUrlInput] = useState('');
   const [uploadingCount, setUploadingCount] = useState(0);
+  const [cropTarget, setCropTarget] = useState(null); // { src, index }
 
   // Build deduplicated ordered list where coverImage (if non-empty) is included
   const cleanGallery = Array.isArray(galleryImages)
@@ -123,11 +125,35 @@ export default function MultiImageUploader({
     }
 
     if (uploadedUrls.length > 0) {
-      syncImages([...allImages, ...uploadedUrls], coverImage || uploadedUrls[0]);
+      const nextImages = [...allImages, ...uploadedUrls];
+      const nextCover = coverImage || uploadedUrls[0];
+      syncImages(nextImages, nextCover);
       notify(`${uploadedUrls.length} photo(s) uploaded and attached (${Math.min(maxImages, allImages.length + uploadedUrls.length)}/${maxImages}).`);
+      // Prompt headline cropper automatically when the main cover photo is first added
+      if (!coverImage && uploadedUrls[0]) {
+        setCropTarget({ src: uploadedUrls[0], index: 0 });
+      }
     } else {
       notify('Could not process selected image(s).');
     }
+  };
+
+  const handleCropComplete = async ({ blob, dataUrl }) => {
+    if (!cropTarget) return;
+    let finalUrl = dataUrl;
+    if (blob) {
+      try {
+        const croppedFile = new File([blob], `headline-crop-${Date.now()}.jpg`, { type: 'image/jpeg' });
+        const uploaded = await uploadSingleImage(croppedFile);
+        if (uploaded) finalUrl = uploaded;
+      } catch (_) {}
+    }
+
+    const updatedList = allImages.map((img, i) => (i === cropTarget.index || img === cropTarget.src ? finalUrl : img));
+    const nextCover = (coverImage === cropTarget.src || cropTarget.index === 0) ? finalUrl : coverImage;
+    syncImages(updatedList, nextCover);
+    setCropTarget(null);
+    notify('Headline photo cropped to 16:9 and saved.');
   };
 
   const handleRemove = (targetUrl) => {
@@ -242,6 +268,15 @@ export default function MultiImageUploader({
                 </div>
                 <button
                   type="button"
+                  onClick={() => setCropTarget({ src: imgUrl, index: idx })}
+                  className="absolute top-1 left-1 px-1.5 py-0.5 rounded-md bg-black/75 text-white hover:bg-amber-600 transition-colors flex items-center gap-0.5 text-[9px] font-bold"
+                  title="Crop photo to 16:9 headline size"
+                >
+                  <Crop className="w-2.5 h-2.5" />
+                  <span>Crop</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => handleRemove(imgUrl)}
                   className="absolute top-1 right-1 p-1 rounded-full bg-black/75 text-white hover:bg-red-600 transition-colors"
                   title="Remove photo"
@@ -252,6 +287,15 @@ export default function MultiImageUploader({
             );
           })}
         </div>
+      )}
+
+      {cropTarget && (
+        <ImageCropperModal
+          imageSrc={cropTarget.src}
+          onCancel={() => setCropTarget(null)}
+          onCropComplete={handleCropComplete}
+          title={cropTarget.index === 0 ? 'Crop Headline Cover Photo (16:9)' : `Crop News Photo #${cropTarget.index + 1} (16:9)`}
+        />
       )}
     </div>
   );

@@ -194,14 +194,20 @@ async function enrichArticles(articles) {
   if (!Array.isArray(articles) || articles.length === 0) return articles;
   let extras = {};
   let profiles = {};
+  let editorialTeam = [];
   try {
-    [extras, profiles] = await Promise.all([
+    [extras, profiles, editorialTeam] = await Promise.all([
       getContent('article_extras', {}),
-      getContent('user_profiles', {})
+      getContent('user_profiles', {}),
+      getContent('editorial_team', [])
     ]);
   } catch (_) {}
 
   const adminProfile = profiles?.['ekpendudakore@gmail.com'] || null;
+  const teamList = Array.isArray(editorialTeam) ? editorialTeam : [];
+  const editorialAdmin = teamList.find(
+    (m) => m?.id === 'team-01' || (m?.email || '').toLowerCase() === 'ekpendudakore@gmail.com'
+  ) || null;
 
   return articles.map((art) => {
     const ext = extras?.[art.slug] || extras?.[art.id] || null;
@@ -234,11 +240,25 @@ async function enrichArticles(articles) {
     const profileByEmail = emailKey && !isExplicitExternalAuthor ? profiles?.[emailKey] : null;
     const matchedProfile = profileByEmail || (isDakoreAuthor ? adminProfile : null);
 
-    if (matchedProfile) {
+    const matchedTeamMember = isExplicitExternalAuthor
+      ? teamList.find(
+          (m) =>
+            (emailKey && (m?.email || '').toLowerCase() === emailKey) ||
+            (rawAuthorName && (m?.name || '').trim().toLowerCase() === rawAuthorName.toLowerCase())
+        )
+      : (isDakoreAuthor ? editorialAdmin : null);
+
+    const resolvedProfileAvatar =
+      matchedProfile?.avatar ||
+      matchedTeamMember?.avatar ||
+      (isDakoreAuthor ? editorialAdmin?.avatar : '') ||
+      '';
+
+    if (matchedProfile || resolvedProfileAvatar) {
       merged.author = {
         ...(merged.author || {}),
-        ...(matchedProfile.avatar && !merged.author?.avatar ? { avatar: matchedProfile.avatar } : {}),
-        ...(!rawAuthorName && (matchedProfile.fullName || matchedProfile.displayName)
+        ...(resolvedProfileAvatar && !merged.author?.avatar ? { avatar: resolvedProfileAvatar } : {}),
+        ...(!rawAuthorName && (matchedProfile?.fullName || matchedProfile?.displayName)
           ? { name: matchedProfile.fullName || matchedProfile.displayName }
           : {})
       };

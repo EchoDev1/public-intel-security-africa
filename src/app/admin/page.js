@@ -181,6 +181,7 @@ export default function AdminDashboardPage() {
     content: '',
     authorName: '',
     authorRole: '',
+    authorAvatar: '',
     coverImage: '',
     galleryImages: [],
     coverCaption: 'Public Intel Security Africa field lens.',
@@ -2995,7 +2996,7 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                   author: {
                     name: enteredAuthorName,
                     role: (newArticle.authorRole || '').trim() || (isDakoreByline ? (user?.bio || 'Executive Director & Chief Editor') : 'Intelligence Correspondent'),
-                    avatar: isDakoreByline ? (user?.avatar || '') : '',
+                    avatar: (newArticle.authorAvatar || '').trim() || (isDakoreByline ? (adminProfileForm?.avatar || user?.avatar || '') : ''),
                     email: isDakoreByline ? (user?.email || 'Ekpendudakore@gmail.com') : ''
                   },
                   authorEmail: isDakoreByline ? (user?.email || 'Ekpendudakore@gmail.com').toLowerCase() : '',
@@ -3058,6 +3059,7 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                   content: '',
                   authorName: '',
                   authorRole: '',
+                  authorAvatar: '',
                   coverImage: '',
                   galleryImages: [],
                   coverCaption: 'Public Intel Security Africa field lens.',
@@ -3170,6 +3172,59 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                     onChange={(e) => setNewArticle({ ...newArticle, authorRole: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700"
                   />
+                </div>
+              </div>
+
+              {/* Author / Reporter Profile Image */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 text-xs">
+                    Reporter / Publisher Profile Photo
+                  </label>
+                  {(adminProfileForm?.avatar || user?.avatar) && (
+                    <button
+                      type="button"
+                      onClick={() => setNewArticle({ ...newArticle, authorAvatar: adminProfileForm?.avatar || user?.avatar || '' })}
+                      className="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800 font-bold text-[11px] hover:bg-amber-200 transition-colors"
+                    >
+                      Use My Admin Profile Photo
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                  {newArticle.authorAvatar ? (
+                    <img
+                      src={newArticle.authorAvatar}
+                      alt={newArticle.authorName || 'Reporter'}
+                      className="w-12 h-12 rounded-full object-cover border-2 border-amber-500 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-12 h-12 rounded-full bg-slate-900 border-2 border-amber-600/60 flex items-center justify-center text-amber-500 font-bold shrink-0">
+                      {(newArticle.authorName || 'R').charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="flex-1 flex flex-col sm:flex-row gap-2">
+                    <label className="cursor-pointer px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-amber-500 font-bold text-xs text-center shrink-0">
+                      <span>Upload Reporter Photo</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => handlePhotoUpload(
+                          e,
+                          (url) => setNewArticle((prev) => ({ ...prev, authorAvatar: url })),
+                          (url) => setNewArticle((prev) => ({ ...prev, authorAvatar: url }))
+                        )}
+                      />
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Or paste reporter profile photo URL..."
+                      value={newArticle.authorAvatar || ''}
+                      onChange={(e) => setNewArticle({ ...newArticle, authorAvatar: e.target.value })}
+                      className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -7820,6 +7875,62 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                       author: { ...(editingArticle.author || {}), name: e.target.value }
                     })}
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700"
+                  />
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                    Reporter / Publisher Profile Photo
+                  </label>
+                  {(adminProfileForm?.avatar || user?.avatar) && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingArticle({
+                        ...editingArticle,
+                        author: { ...(editingArticle.author || {}), avatar: adminProfileForm?.avatar || user?.avatar || '' }
+                      })}
+                      className="px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800 font-bold text-[10px]"
+                    >
+                      Use Admin Profile Photo
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-3">
+                  {editingArticle.author?.avatar ? (
+                    <img
+                      src={editingArticle.author.avatar}
+                      alt={editingArticle.author?.name || 'Reporter'}
+                      className="w-11 h-11 rounded-full object-cover border-2 border-amber-500 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-11 h-11 rounded-full bg-slate-900 border-2 border-amber-600/60 flex items-center justify-center text-amber-500 font-bold shrink-0">
+                      {(editingArticle.author?.name || 'R').charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                  <label className="cursor-pointer px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-bold text-xs shrink-0">
+                    <span>Upload Photo</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handlePhotoUpload(
+                        e,
+                        (url) => setEditingArticle((prev) => ({ ...prev, author: { ...(prev?.author || {}), avatar: url } })),
+                        (url) => setEditingArticle((prev) => ({ ...prev, author: { ...(prev?.author || {}), avatar: url } }))
+                      )}
+                    />
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Or paste reporter profile photo URL..."
+                    value={editingArticle.author?.avatar || ''}
+                    onChange={(e) => setEditingArticle({
+                      ...editingArticle,
+                      author: { ...(editingArticle.author || {}), avatar: e.target.value }
+                    })}
+                    className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs"
                   />
                 </div>
               </div>

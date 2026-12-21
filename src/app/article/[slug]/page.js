@@ -294,7 +294,7 @@ export default async function ArticlePage({ params }) {
         <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             {article.author?.avatar ? (
-              <div className="w-12 h-12 rounded-full overflow-hidden bg-slate-900 border-2 border-amber-600/70 shrink-0 shadow-sm">
+              <div className="w-14 h-14 rounded-full overflow-hidden bg-slate-900 border-2 border-amber-600/80 shrink-0 shadow-sm">
                 <img
                   src={article.author.avatar}
                   alt={article.author?.name || 'Author'}
@@ -302,7 +302,7 @@ export default async function ArticlePage({ params }) {
                 />
               </div>
             ) : (
-              <div className="w-12 h-12 rounded-full bg-slate-900 border-2 border-amber-600/70 flex items-center justify-center text-amber-500 shrink-0 shadow-sm">
+              <div className="w-14 h-14 rounded-full bg-slate-900 border-2 border-amber-600/70 flex items-center justify-center text-amber-500 shrink-0 shadow-sm">
                 <Shield className="w-6 h-6 text-amber-500" />
               </div>
             )}
