@@ -1429,55 +1429,78 @@ export default function AdminDashboardPage() {
     const targetId = articleId || articleSlug;
     const targetSlug = articleSlug || articleId;
 
+    const targetItem = articlesList.find(a =>
+      a.id === targetId || a.slug === targetSlug || a.id === targetSlug || a.slug === targetId
+    );
+
     // 1. Instant optimistic local UI removal: zero lag!
     setArticlesList(prev => prev.filter(a => 
       a.id !== targetId && a.slug !== targetSlug && a.id !== targetSlug && a.slug !== targetId
     ));
-    setRealArticlesCount(prev => Math.max(0, prev - 1));
+    if (targetItem?.isRealUpload) {
+      setRealArticlesCount(prev => Math.max(0, prev - 1));
+    }
 
-    // 2. Instant client localStorage sync and broadcast across tabs
+    // 2. Network delete to database & server
     try {
-      const raw = localStorage.getItem('pisa_custom_articles');
-      if (raw) {
-        const list = JSON.parse(raw);
-        const filtered = list.filter(a => 
-          a.id !== targetId && a.slug !== targetSlug && a.id !== targetSlug && a.slug !== targetId
-        );
-        localStorage.setItem('pisa_custom_articles', JSON.stringify(filtered));
-      }
-      const metaRaw = localStorage.getItem('pisa_articles_meta');
-      const meta = metaRaw ? JSON.parse(metaRaw) : { isDummyPurged: false, deletedDummyIds: [] };
-      if (!Array.isArray(meta.deletedDummyIds)) meta.deletedDummyIds = [];
-      if (targetId && !meta.deletedDummyIds.includes(targetId)) meta.deletedDummyIds.push(targetId);
-      if (targetSlug && !meta.deletedDummyIds.includes(targetSlug)) meta.deletedDummyIds.push(targetSlug);
-      localStorage.setItem('pisa_articles_meta', JSON.stringify(meta));
-
-      window.dispatchEvent(new CustomEvent('pisa_articles_updated', {
-        detail: { deletedId: targetId, deletedSlug: targetSlug }
-      }));
-      if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
-        const bc = new BroadcastChannel('pisa_articles_channel');
-        bc.postMessage({ deletedId: targetId, deletedSlug: targetSlug });
-        bc.close();
-      }
-    } catch (_) {}
-
-    showToast("Article deleted permanently.");
-
-    // 3. Network delete to database & server
-    try {
-      const actor = user?.email || 'Ekpendudakore@gmail.com';
+      const actor = (user?.email || 'Ekpendudakore@gmail.com').trim();
       const res = await fetch(
-        `/api/articles?id=${encodeURIComponent(targetId)}&slug=${encodeURIComponent(targetSlug)}&actorEmail=${encodeURIComponent(actor)}`,
+        `/api/articles?id=${encodeURIComponent(targetId || '')}&slug=${encodeURIComponent(targetSlug || '')}&actorEmail=${encodeURIComponent(actor)}`,
         { method: 'DELETE', cache: 'no-store' }
       );
       const data = await res.json();
       if (!res.ok || !data?.success) {
-        showToast(data?.error || "Failed to delete article from server.");
+        const errMsg = data?.error || "Failed to delete article from server.";
+        showToast(errMsg);
+        window.alert(errMsg);
+        await fetchLiveArticles();
+        return;
       }
+
+      // 3. Sync client localStorage and broadcast across tabs after confirmed delete
+      try {
+        const raw = localStorage.getItem('pisa_custom_articles');
+        if (raw) {
+          const list = JSON.parse(raw);
+          const filtered = list.filter(a => 
+            a.id !== targetId && a.slug !== targetSlug && a.id !== targetSlug && a.slug !== targetId
+          );
+          localStorage.setItem('pisa_custom_articles', JSON.stringify(filtered));
+        }
+        const metaRaw = localStorage.getItem('pisa_articles_meta');
+        const meta = metaRaw ? JSON.parse(metaRaw) : { isDummyPurged: false, deletedDummyIds: [] };
+        if (!Array.isArray(meta.deletedDummyIds)) meta.deletedDummyIds = [];
+        if (targetId && !meta.deletedDummyIds.includes(targetId)) meta.deletedDummyIds.push(targetId);
+        if (targetSlug && !meta.deletedDummyIds.includes(targetSlug)) meta.deletedDummyIds.push(targetSlug);
+        localStorage.setItem('pisa_articles_meta', JSON.stringify(meta));
+
+        window.dispatchEvent(new CustomEvent('pisa_articles_updated', {
+          detail: {
+            articles: data.articles,
+            isDummyPurged: Boolean(data.isDummyPurged),
+            deletedDummyIds: data.deletedDummyIds || [],
+            deletedId: targetId,
+            deletedSlug: targetSlug
+          }
+        }));
+        if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+          const bc = new BroadcastChannel('pisa_articles_channel');
+          bc.postMessage({
+            articles: data.articles,
+            isDummyPurged: Boolean(data.isDummyPurged),
+            deletedDummyIds: data.deletedDummyIds || [],
+            deletedId: targetId,
+            deletedSlug: targetSlug
+          });
+          bc.close();
+        }
+      } catch (_) {}
+
+      showToast("Article deleted permanently.");
       await fetchLiveArticles();
     } catch (_) {
       showToast("Network error deleting article.");
+      await fetchLiveArticles();
     }
   };
 
@@ -2837,9 +2860,9 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                       </div>
 
                       {/* Actions Footer */}
-                      <div className="p-4 pt-0 space-y-2">
-                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                          <div className="flex items-center gap-2">
+                      <div className="p-4 pt-0 space-y-2.5">
+                        <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div className="flex items-center gap-2.5">
                             <Link href={`/article/${art.slug}`} target="_blank" className="font-bold text-amber-700 dark:text-amber-400 hover:underline flex items-center gap-1">
                               <span>Live View</span>
                               <ExternalLink className="w-3 h-3" />
@@ -2857,8 +2880,9 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                             )}
                           </div>
 
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1.5">
                             <button
+                              type="button"
                               onClick={async () => {
                                 const nextVal = !art.isTrending;
                                 const updated = { ...art, isTrending: nextVal, isEdit: true, actorEmail: (user?.email || 'Ekpendudakore@gmail.com').toLowerCase() };
@@ -2885,6 +2909,7 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                             </button>
 
                             <button
+                              type="button"
                               onClick={async () => {
                                 const nextVal = !art.isBreaking;
                                 const updated = { ...art, isBreaking: nextVal, isEdit: true, actorEmail: (user?.email || 'Ekpendudakore@gmail.com').toLowerCase() };
@@ -2908,38 +2933,43 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                             >
                               {art.isBreaking ? 'Alert Active' : 'Set Alert'}
                             </button>
-
-                            <button
-                              onClick={() => {
-                                const dummyIds = ['1573496359142', '1507003211169', '1534528741775', '1500648767791', '1544005313'];
-                                const rawAv = art.author?.avatar || '';
-                                const isDummyAv = dummyIds.some(d => rawAv.includes(d));
-                                const isDakoreEd = (art.author?.name || '').toLowerCase().includes('dakore');
-                                const cleanAvatar = !isDummyAv && rawAv ? rawAv : (isDakoreEd ? (adminProfileForm?.avatar || user?.avatar || '') : '');
-                                setEditingArticle({
-                                  ...art,
-                                  author: {
-                                    ...(art.author || {}),
-                                    avatar: cleanAvatar
-                                  }
-                                });
-                                setEditArticlePhotoPreview(art.coverImage || null);
-                                setEditArticleVideoPreview(art.videoUrl || null);
-                              }}
-                              className="text-blue-600 hover:text-blue-800 font-bold flex items-center gap-0.5"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                              <span>Edit</span>
-                            </button>
-
-                            <button
-                              onClick={() => handleDeleteArticle(art.id, art.slug)}
-                              className="text-red-500 hover:text-red-700 font-bold flex items-center gap-0.5"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>Delete</span>
-                            </button>
                           </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const dummyIds = ['1573496359142', '1507003211169', '1534528741775', '1500648767791', '1544005313'];
+                              const rawAv = art.author?.avatar || '';
+                              const isDummyAv = dummyIds.some(d => rawAv.includes(d));
+                              const isDakoreEd = (art.author?.name || '').toLowerCase().includes('dakore');
+                              const cleanAvatar = !isDummyAv && rawAv ? rawAv : (isDakoreEd ? (adminProfileForm?.avatar || user?.avatar || '') : '');
+                              setEditingArticle({
+                                ...art,
+                                author: {
+                                  ...(art.author || {}),
+                                  avatar: cleanAvatar
+                                }
+                              });
+                              setEditArticlePhotoPreview(art.coverImage || null);
+                              setEditArticleVideoPreview(art.videoUrl || null);
+                              setEditArticleAudioPreview(null);
+                            }}
+                            className="w-full py-1.5 px-3 rounded-lg bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-600 text-blue-700 dark:text-blue-300 hover:text-white border border-blue-200 dark:border-blue-800 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Edit Story</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteArticle(art.id, art.slug)}
+                            className="w-full py-1.5 px-3 rounded-lg bg-red-50 dark:bg-red-950/60 hover:bg-red-600 text-red-700 dark:text-red-300 hover:text-white border border-red-200 dark:border-red-900 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Delete Story</span>
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -7905,8 +7935,8 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
       {/* MODAL: EDIT NEWS STORY / ARTICLE                                          */}
       {/* ========================================================================= */}
       {editingArticle && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 shadow-2xl my-8">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-start sm:items-center justify-center p-4 overflow-y-auto">
+          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 shadow-2xl my-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
               <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Edit3 className="w-4 h-4 text-amber-500" />
@@ -7950,34 +7980,7 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                   categoryName: CATEGORIES.find(c => c.slug === editingArticle.categorySlug)?.name || editingArticle.categoryName || 'National Security'
                 };
 
-                // 1. Instant optimistic state update: zero lag!
-                setArticlesList(prev => prev.map(a => (a.id === updated.id || a.slug === updated.slug) ? { ...a, ...updated } : a));
-                
-                // 2. Instant localStorage & broadcast update
-                try {
-                  const raw = localStorage.getItem('pisa_custom_articles');
-                  if (raw) {
-                    const list = JSON.parse(raw);
-                    const exists = list.some(a => a.id === updated.id || a.slug === updated.slug);
-                    const nextList = exists
-                      ? list.map(a => (a.id === updated.id || a.slug === updated.slug) ? { ...a, ...updated } : a)
-                      : [updated, ...list];
-                    localStorage.setItem('pisa_custom_articles', JSON.stringify(nextList));
-                  }
-                  window.dispatchEvent(new CustomEvent('pisa_articles_updated', {
-                    detail: { updatedArticle: updated }
-                  }));
-                  if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
-                    const bc = new BroadcastChannel('pisa_articles_channel');
-                    bc.postMessage({ updatedArticle: updated });
-                    bc.close();
-                  }
-                } catch (_) {}
-
-                setEditingArticle(null);
-                showToast(`Article "${updated.title}" updated.`);
-
-                // 3. Network call to server & Supabase cloud database
+                // Network call to server & Supabase cloud database first, then confirm and close
                 try {
                   const res = await fetch('/api/articles', {
                     method: 'POST',
@@ -7985,13 +7988,40 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                     body: JSON.stringify(updated)
                   });
                   const data = await res.json();
-                  if (data?.success) {
-                    fetchLiveArticles();
-                  } else {
-                    fetchLiveArticles();
+                  if (!res.ok || !data?.success) {
+                    const errMsg = data?.error || 'Could not save changes to the server.';
+                    showToast(errMsg);
+                    window.alert(errMsg);
+                    return;
                   }
+
+                  setArticlesList(prev => prev.map(a => (a.id === updated.id || a.slug === updated.slug) ? { ...a, ...updated } : a));
+                  try {
+                    const raw = localStorage.getItem('pisa_custom_articles');
+                    if (raw) {
+                      const list = JSON.parse(raw);
+                      const exists = list.some(a => a.id === updated.id || a.slug === updated.slug);
+                      const nextList = exists
+                        ? list.map(a => (a.id === updated.id || a.slug === updated.slug) ? { ...a, ...updated } : a)
+                        : [updated, ...list];
+                      localStorage.setItem('pisa_custom_articles', JSON.stringify(nextList));
+                    }
+                    window.dispatchEvent(new CustomEvent('pisa_articles_updated', {
+                      detail: { articles: data.articles, updatedArticle: updated }
+                    }));
+                    if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+                      const bc = new BroadcastChannel('pisa_articles_channel');
+                      bc.postMessage({ articles: data.articles, updatedArticle: updated });
+                      bc.close();
+                    }
+                  } catch (_) {}
+
+                  setEditingArticle(null);
+                  showToast(`Article "${updated.title}" updated and saved live.`);
+                  await fetchLiveArticles();
                 } catch (_) {
-                  fetchLiveArticles();
+                  showToast('Network error saving article changes.');
+                  window.alert('Network error saving article changes. Please try again.');
                 }
               }}
               className="space-y-4 text-xs"
