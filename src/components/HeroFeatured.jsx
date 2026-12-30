@@ -328,26 +328,32 @@ export default function HeroFeatured({ initialArticles = [] }) {
   useEffect(() => {
     // 1. Fetch live articles from API on mount
     let isMounted = true;
-    fetch('/api/articles', { cache: 'no-store' })
-      .then(res => res.json())
-      .then(data => {
-        if (!isMounted || !data?.articles) return;
-        const real = data.articles.filter(a => a.isRealUpload);
-        try {
-          localStorage.setItem('pisa_custom_articles', JSON.stringify(real));
-          localStorage.setItem('pisa_articles_meta', JSON.stringify({
-            isDummyPurged: Boolean(data.isDummyPurged),
-            deletedDummyIds: Array.isArray(data.deletedDummyIds) ? data.deletedDummyIds : []
-          }));
-        } catch (_) {}
-        syncArticles(data.articles, Boolean(data.isDummyPurged), data.deletedDummyIds || []);
-      })
-      .catch(() => {});
+    const refetchLatestArticles = () => {
+      fetch('/api/articles', { cache: 'no-store' })
+        .then(res => res.json())
+        .then(data => {
+          if (!isMounted || !data?.articles) return;
+          const real = data.articles.filter(a => a.isRealUpload);
+          try {
+            localStorage.setItem('pisa_custom_articles', JSON.stringify(real));
+            localStorage.setItem('pisa_articles_meta', JSON.stringify({
+              isDummyPurged: Boolean(data.isDummyPurged),
+              deletedDummyIds: Array.isArray(data.deletedDummyIds) ? data.deletedDummyIds : []
+            }));
+          } catch (_) {}
+          syncArticles(data.articles, Boolean(data.isDummyPurged), data.deletedDummyIds || []);
+        })
+        .catch(() => {});
+    };
+
+    refetchLatestArticles();
 
     // 2. Listen to custom in-window update events
     const handleUpdatedEvent = (e) => {
       if (e?.detail?.articles) {
         syncArticles(e.detail.articles, Boolean(e.detail.isDummyPurged), e.detail.deletedDummyIds || []);
+      } else if (e?.detail?.profileUpdated) {
+        refetchLatestArticles();
       }
     };
     window.addEventListener('pisa_articles_updated', handleUpdatedEvent);
@@ -360,6 +366,8 @@ export default function HeroFeatured({ initialArticles = [] }) {
         channel.onmessage = (e) => {
           if (e?.data?.articles) {
             syncArticles(e.data.articles, Boolean(e.data.isDummyPurged), e.data.deletedDummyIds || []);
+          } else if (e?.data?.profileUpdated) {
+            refetchLatestArticles();
           }
         };
       }

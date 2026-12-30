@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import {
   listAllUsers,
   createOrUpdateJournalist,
   updateUserProfile,
   deleteUserAccount
 } from '@/lib/auth/store';
+import { syncAuthorProfileAcrossArticles } from '@/lib/articles/manager';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -50,6 +52,20 @@ export async function POST(request) {
       password,
       role: role || 'journalist'
     });
+
+    if (fullName) {
+      await syncAuthorProfileAcrossArticles({
+        email,
+        newName: user.fullName || user.displayName,
+        newRole: user.bio,
+        newAvatar: user.avatar
+      });
+      try {
+        revalidatePath('/', 'layout');
+        revalidatePath('/');
+        revalidatePath('/article/[slug]', 'page');
+      } catch (_) {}
+    }
 
     const users = await listAllUsers();
     return NextResponse.json({

@@ -323,7 +323,7 @@ export default function AdminDashboardPage() {
       title: 'PI Security Radio 24/7 Live Stream (English)',
       frequency: 'Main Digital Channel 01',
       audioUrl: 'https://stream.publicintel.africa/live.mp3',
-      host: 'Commander Kolawole & Lady Dakore',
+      host: 'Commander Kolawole & Dakore Ekpendu',
       status: 'Live Now',
       schedule: '24/7 Non-Stop Strategic Audio',
       joinLink: '/radio'
@@ -354,7 +354,7 @@ export default function AdminDashboardPage() {
     {
       id: 'pod-01',
       title: 'Episode 48: Countering Drone Proliferation in Border Theaters',
-      host: 'Lady Dakore Ekpendu',
+      host: 'Dakore Ekpendu',
       guest: 'Dr. Tariq Al-Mansoor (OSINT Lead)',
       audioUrl: 'https://publicintel.africa/audio/ep48.mp3',
       platformLink: 'https://spotify.com',
@@ -365,7 +365,7 @@ export default function AdminDashboardPage() {
     {
       id: 'pod-02',
       title: 'Episode 49: Financial Forensics & Gold Syndicate Tracking',
-      host: 'Lady Dakore Ekpendu',
+      host: 'Dakore Ekpendu',
       guest: 'Ambassador Jean-Claude Kone',
       audioUrl: 'https://publicintel.africa/audio/ep49.mp3',
       platformLink: 'https://apple.com/podcasts',
@@ -386,7 +386,7 @@ export default function AdminDashboardPage() {
     status: 'Live Now',
     schedule: '',
     duration: '',
-    host: 'Lady Dakore Ekpendu',
+    host: 'Dakore Ekpendu',
     description: '',
     thumbnail: 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?auto=format&fit=crop&w=800&q=80'
   });
@@ -405,7 +405,7 @@ export default function AdminDashboardPage() {
       platform: 'Zoom Enterprise (Encrypted)',
       joinLink: 'https://zoom.us/j/publicintel992',
       status: 'Upcoming', // 'Live Now', 'Upcoming', 'Past Archive'
-      leadSpeaker: 'Lady Dakore Ekpendu & Col. Robert Mensah',
+      leadSpeaker: 'Dakore Ekpendu & Col. Robert Mensah',
       fee: 'Accredited Free for Defense Officers',
       coverImage: 'https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&fit=crop&w=800&q=80',
       videoPreviewUrl: '',
@@ -435,7 +435,7 @@ export default function AdminDashboardPage() {
     platform: 'Zoom Secure / WebRTC',
     joinLink: '',
     status: 'Upcoming',
-    leadSpeaker: 'Lady Dakore Ekpendu',
+    leadSpeaker: 'Dakore Ekpendu',
     fee: 'Accredited Free',
     coverImage: 'https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&fit=crop&w=800&q=80',
     videoPreviewUrl: '',
@@ -488,7 +488,7 @@ export default function AdminDashboardPage() {
       dateApplied: '2026-10-05',
       paymentStatus: 'Free Defense Fellowship Granted',
       approvalStatus: 'Approved & Accredited',
-      approvalNotes: 'Fellowship approved by Lady Dakore Ekpendu.'
+      approvalNotes: 'Fellowship approved by Dakore Ekpendu.'
     }
   ]);
 
@@ -602,7 +602,7 @@ export default function AdminDashboardPage() {
       phone: '09090001515',
       email: 'Info@publicintelsecurity.africa',
       isHeadquarters: true,
-      officerInCharge: 'Lady Dakore Ekpendu'
+      officerInCharge: 'Dakore Ekpendu'
     },
     {
       id: 'bur-02',
@@ -782,7 +782,7 @@ export default function AdminDashboardPage() {
   const [editorialTeam, setEditorialTeam] = useState([
     {
       id: 'team-01',
-      name: 'Lady Dakore Ekpendu',
+      name: 'Dakore Ekpendu',
       role: 'Executive Director & Editor-in-Chief',
       bureau: 'Abuja Headquarters (West Africa)',
       clearance: 'Super Admin / Top Secret',
@@ -801,8 +801,8 @@ export default function AdminDashboardPage() {
     role: 'journalist'
   });
   const [adminProfileForm, setAdminProfileForm] = useState({
-    displayName: user?.displayName || 'Lady Dakore',
-    fullName: user?.fullName || 'Lady Dakore Ekpendu',
+    displayName: user?.displayName || 'Dakore Ekpendu',
+    fullName: user?.fullName || 'Dakore Ekpendu',
     bio: user?.bio || 'Executive Director & Chief Editor',
     avatar: user?.avatar || ''
   });
@@ -811,8 +811,8 @@ export default function AdminDashboardPage() {
     if (!user?.email) return;
     const rafId = requestAnimationFrame(() => {
       setAdminProfileForm({
-        displayName: user.displayName || 'Lady Dakore',
-        fullName: user.fullName || 'Lady Dakore Ekpendu',
+        displayName: user.displayName || 'Dakore Ekpendu',
+        fullName: user.fullName || 'Dakore Ekpendu',
         bio: user.bio || 'Executive Director & Chief Editor',
         avatar: user.avatar || ''
       });
@@ -1219,7 +1219,49 @@ export default function AdminDashboardPage() {
         if (Array.isArray(data.socialLinks)) setSocialLinks(data.socialLinks);
         if (Array.isArray(data.specializedDivisions)) setSpecializedDivisions(data.specializedDivisions);
         if (Array.isArray(data.editorialTeam)) setEditorialTeam(data.editorialTeam);
+        if (Array.isArray(data.categories) && data.categories.length > 0) setCategoriesList(data.categories);
       }
+    } catch (_) {}
+  };
+
+  const handleSaveCategories = async (updatedCategories) => {
+    try {
+      await fetch('/api/platform-config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save_categories', data: updatedCategories })
+      });
+    } catch (_) {}
+  };
+
+  const fetchEyewitnessAndCommunity = async () => {
+    try {
+      const res = await fetch('/api/eyewitness', { cache: 'no-store' });
+      const data = await res.json();
+      if (data?.success) {
+        if (Array.isArray(data.eyewitnessReports)) setEyewitnessReports(data.eyewitnessReports);
+        if (Array.isArray(data.communityReports)) setCommunityReports(data.communityReports);
+      }
+    } catch (_) {}
+  };
+
+  const handleSaveEyewitnessReports = async (updatedList) => {
+    try {
+      await fetch('/api/eyewitness', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save_eyewitness', eyewitnessReports: updatedList })
+      });
+    } catch (_) {}
+  };
+
+  const handleSaveCommunityReports = async (updatedList) => {
+    try {
+      await fetch('/api/eyewitness', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save_community', communityReports: updatedList })
+      });
     } catch (_) {}
   };
 
@@ -1350,6 +1392,7 @@ export default function AdminDashboardPage() {
       fetchWomenInSecurity();
       fetchPlatformConfig();
       fetchNewsletter();
+      fetchEyewitnessAndCommunity();
     });
 
     const handleInquiries = () => fetchPartnerships();
@@ -2328,12 +2371,20 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
         {/* Admin Profile Badge */}
         <div className="p-3 bg-amber-50/60 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-7 h-7 rounded-lg bg-amber-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
-              D
-            </div>
+            {adminProfileForm.avatar ? (
+              <img
+                src={adminProfileForm.avatar}
+                alt={adminProfileForm.fullName || 'Admin'}
+                className="w-7 h-7 rounded-lg object-cover border border-amber-500 shrink-0"
+              />
+            ) : (
+              <div className="w-7 h-7 rounded-lg bg-amber-600 text-white flex items-center justify-center font-bold text-xs shrink-0 uppercase">
+                {(adminProfileForm.displayName || adminProfileForm.fullName || 'D').charAt(0)}
+              </div>
+            )}
             <div className="min-w-0">
               <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                Lady Dakore Ekpendu
+                {adminProfileForm.fullName || adminProfileForm.displayName || user?.fullName || 'Dakore Ekpendu'}
               </div>
               <div className="text-[10px] text-slate-400 font-mono truncate">
                 Super Admin
@@ -2475,7 +2526,7 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                 <span>Executive Command Center</span>
               </div>
               <h2 className="text-2xl font-black font-serif">
-                Welcome back, Lady Dakore!
+                Welcome back, {adminProfileForm.displayName || adminProfileForm.fullName || user?.displayName || 'Dakore Ekpendu'}!
               </h2>
               <p className="text-xs text-amber-100/90 max-w-2xl leading-relaxed">
                 Here you have full access to edit the header, newsletter, footer, verify citizen intelligence to stop fake news, control live TV & radio broadcasts, approve student enlisters, and manage all 25 news verticals.
@@ -4119,7 +4170,9 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                         {!isApproved && (
                           <button
                             onClick={() => {
-                              setEyewitnessReports(eyewitnessReports.map((r, i) => i === idx ? { ...r, verificationStatus: 'Verified & Approved' } : r));
+                              const next = eyewitnessReports.map((r, i) => i === idx ? { ...r, verificationStatus: 'Verified & Approved' } : r);
+                              setEyewitnessReports(next);
+                              handleSaveEyewitnessReports(next);
                               showToast(`Dispatch ${report.trackingCode} approved & published!`);
                             }}
                             className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1"
@@ -4132,7 +4185,9 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                         {isApproved && (
                           <button
                             onClick={() => {
-                              setEyewitnessReports(eyewitnessReports.map((r, i) => i === idx ? { ...r, verificationStatus: 'Pending Verification' } : r));
+                              const next = eyewitnessReports.map((r, i) => i === idx ? { ...r, verificationStatus: 'Pending Verification' } : r);
+                              setEyewitnessReports(next);
+                              handleSaveEyewitnessReports(next);
                               showToast(`Dispatch ${report.trackingCode} un-published for re-review.`);
                             }}
                             className="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-900 font-bold"
@@ -4143,7 +4198,9 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
 
                         <button
                           onClick={() => {
-                            setEyewitnessReports(eyewitnessReports.map((r, i) => i === idx ? { ...r, verificationStatus: 'Rejected (Fake News Flagged)' } : r));
+                            const next = eyewitnessReports.map((r, i) => i === idx ? { ...r, verificationStatus: 'Rejected (Fake News Flagged)' } : r);
+                            setEyewitnessReports(next);
+                            handleSaveEyewitnessReports(next);
                             showToast(`Dispatch flagged as unverified/fake.`);
                           }}
                           className="px-3 py-1.5 rounded-lg bg-red-100 text-red-800 hover:bg-red-200 font-bold"
@@ -4153,7 +4210,9 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
 
                         <button
                           onClick={() => {
-                            setEyewitnessReports(eyewitnessReports.filter((_, i) => i !== idx));
+                            const next = eyewitnessReports.filter((_, i) => i !== idx);
+                            setEyewitnessReports(next);
+                            handleSaveEyewitnessReports(next);
                             showToast('Report deleted.');
                           }}
                           className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-red-600"
@@ -4221,7 +4280,9 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                         {!isApproved ? (
                           <button
                             onClick={() => {
-                              setCommunityReports(communityReports.map(c => c.id === comm.id ? { ...c, verificationStatus: 'Verified & Approved' } : c));
+                              const next = communityReports.map(c => c.id === comm.id ? { ...c, verificationStatus: 'Verified & Approved' } : c);
+                              setCommunityReports(next);
+                              handleSaveCommunityReports(next);
                               showToast('Community report approved & published!');
                             }}
                             className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold"
@@ -4231,7 +4292,9 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                         ) : (
                           <button
                             onClick={() => {
-                              setCommunityReports(communityReports.map(c => c.id === comm.id ? { ...c, verificationStatus: 'Pending Verification' } : c));
+                              const next = communityReports.map(c => c.id === comm.id ? { ...c, verificationStatus: 'Pending Verification' } : c);
+                              setCommunityReports(next);
+                              handleSaveCommunityReports(next);
                               showToast('Unpublished for re-checking.');
                             }}
                             className="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-900 font-bold"
@@ -4241,7 +4304,9 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                         )}
                         <button
                           onClick={() => {
-                            setCommunityReports(communityReports.filter(c => c.id !== comm.id));
+                            const next = communityReports.filter(c => c.id !== comm.id);
+                            setCommunityReports(next);
+                            handleSaveCommunityReports(next);
                             showToast('Report deleted.');
                           }}
                           className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-red-600"
@@ -5444,7 +5509,9 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                         <button
                           onClick={() => {
                             if (confirm(`Delete vertical "${cat.name}"?`)) {
-                              setCategoriesList(categoriesList.filter(c => c.slug !== cat.slug));
+                              const next = categoriesList.filter(c => c.slug !== cat.slug);
+                              setCategoriesList(next);
+                              handleSaveCategories(next);
                               showToast(`Vertical "${cat.name}" deleted.`);
                             }
                           }}
@@ -5997,9 +6064,17 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                       ? { ...m, name: adminProfileForm.fullName || m.name, role: adminProfileForm.bio || m.role, avatar: adminProfileForm.avatar || m.avatar }
                       : m
                   ));
-                  showToast('Admin profile updated! Your photo will reflect on all published news.');
+                  await Promise.all([
+                    fetchLiveArticles(),
+                    fetchPlatformConfig(),
+                    fetchBroadcastMedia(),
+                    fetchWebinars(),
+                    fetchPartnerships(),
+                    fetchTraining()
+                  ]);
+                  showToast('Admin profile updated and synced across all news & sections!');
                 } else {
-                  showToast('Failed to update admin profile.');
+                  showToast(res?.error || 'Failed to update admin profile.');
                 }
               }}
               className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5 text-xs"
@@ -6638,7 +6713,7 @@ CREATE POLICY "Admin Write Threat Matrix" ON public.threat_matrix FOR ALL USING 
                       </span>
                     </div>
                     <div className="text-sm font-bold text-amber-700 dark:text-amber-400 truncate">
-                      Lady Dakore Ekpendu
+                      {adminProfileForm.fullName || adminProfileForm.displayName || user?.fullName || 'Dakore Ekpendu'}
                     </div>
                     <p className="text-[11px] text-slate-500 leading-relaxed">
                       {diagnosticResults.superAdminAccess.email} — Top Secret Bypass Active.
@@ -7135,19 +7210,21 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
             <form onSubmit={(e) => {
               e.preventDefault();
               if (editingCategory) {
-                setCategoriesList(categoriesList.map(c => c.slug === editingCategory.slug ? {
+                const next = categoriesList.map(c => c.slug === editingCategory.slug ? {
                   ...c,
                   name: editingCategory.name,
                   pillar: editingCategory.pillar,
                   description: editingCategory.description,
                   featuredImage: editCatPhotoPreview || editingCategory.featuredImage,
                   videoUrl: editCatVideoPreview || editingCategory.videoUrl
-                } : c));
+                } : c);
+                setCategoriesList(next);
+                handleSaveCategories(next);
                 showToast(`Category "${editingCategory.name}" updated!`);
                 setEditingCategory(null);
               } else {
                 const slug = newCategory.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-                setCategoriesList([...categoriesList, {
+                const next = [...categoriesList, {
                   id: `cat-${Date.now()}`,
                   name: newCategory.name,
                   slug,
@@ -7156,7 +7233,9 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                   featuredImage: newCatPhotoPreview || newCategory.featuredImage,
                   videoUrl: newCatVideoPreview || newCategory.videoUrl,
                   count: 0
-                }]);
+                }];
+                setCategoriesList(next);
+                handleSaveCategories(next);
                 showToast(`New category "${newCategory.name}" created!`);
                 setNewCategoryModalOpen(false);
               }
@@ -7305,7 +7384,7 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                   title: newMediaItem.title,
                   showName: newMediaItem.platform || 'Public Intel Podcast Network',
                   episodeNumber: newMediaItem.schedule || `EP-${podcastShows.length + 1}`,
-                  host: newMediaItem.host || 'Lady Dakore Ekpendu',
+                  host: newMediaItem.host || adminProfileForm.fullName || 'Dakore Ekpendu',
                   guest: newMediaItem.description || 'Defense & Intelligence Analyst',
                   duration: newMediaItem.duration || '45 mins',
                   publishDate: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
@@ -7326,7 +7405,7 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                 streamUrl: '',
                 joinLink: '',
                 status: 'Live Now',
-                host: 'Lady Dakore Ekpendu',
+                host: adminProfileForm.fullName || 'Dakore Ekpendu',
                 schedule: '',
                 duration: '45 mins',
                 thumbnail: 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?auto=format&fit=crop&w=800&q=80',
@@ -7779,7 +7858,9 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                 mediaUrl: eyewitnessPhotoPreview || '',
                 videoUrl: eyewitnessVideoPreview || ''
               };
-              setEyewitnessReports([item, ...eyewitnessReports]);
+              const nextEye = [item, ...eyewitnessReports];
+              setEyewitnessReports(nextEye);
+              handleSaveEyewitnessReports(nextEye);
               showToast(`Verified Dispatch ${item.trackingCode} published!`);
               setNewEyewitnessModal(false);
             }} className="space-y-3 text-xs">
@@ -7888,7 +7969,9 @@ CREATE POLICY "Admin Write Articles" ON public.articles FOR ALL USING (public.is
                 photoUrl: communityPhotoPreview || '',
                 videoUrl: communityVideoPreview || ''
               };
-              setCommunityReports([item, ...communityReports]);
+              const nextComm = [item, ...communityReports];
+              setCommunityReports(nextComm);
+              handleSaveCommunityReports(nextComm);
               showToast('Verified community report published!');
               setNewCommunityModal(false);
             }} className="space-y-3 text-xs">

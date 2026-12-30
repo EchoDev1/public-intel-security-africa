@@ -36,7 +36,7 @@ export async function POST(request) {
       try {
         await sendLoginAlertEmail({
           to: 'Ekpendudakore@gmail.com',
-          fullName: 'Lady Dakore Ekpendu',
+          fullName: adminUser?.fullName || adminUser?.displayName || 'Dakore Ekpendu',
           timestamp: new Date().toUTCString(),
           userAgent,
           ip,

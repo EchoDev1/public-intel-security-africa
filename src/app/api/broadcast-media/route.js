@@ -18,7 +18,7 @@ const DEFAULT_RADIO = [
     title: 'PI Security Radio 24/7 Live Stream (English)',
     frequency: 'Main Digital Channel 01',
     audioUrl: RADIO_STREAM.streamUrl || 'https://stream.zeno.fm/f3wvbbqmdg8uv',
-    host: 'Commander Kolawole & Lady Dakore',
+    host: 'Commander Kolawole & Dakore Ekpendu',
     status: 'Live Now',
     schedule: '24/7 Non-Stop Strategic Audio',
     joinLink: '/radio'

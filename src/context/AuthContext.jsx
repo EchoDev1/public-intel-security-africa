@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useSyncExternalStore } from 'react';
+import React, { createContext, useContext, useState, useEffect, useSyncExternalStore } from 'react';
 
 const AuthContext = createContext();
 
@@ -108,8 +108,8 @@ export function AuthProvider({ children }) {
       // Local fallback for super admin in isolated dev environments
       if (isDakoreAdmin && password === 'ladydakore@artellium90') {
         const adminUser = {
-          displayName: 'Lady Dakore',
-          fullName: 'Lady Dakore Ekpendu',
+          displayName: 'Dakore Ekpendu',
+          fullName: 'Dakore Ekpendu',
           email: 'Ekpendudakore@gmail.com',
           role: 'admin',
           joinedDate: 'September 2026',
@@ -236,11 +236,11 @@ export function AuthProvider({ children }) {
       ...updates,
       avatarInitial: (updates.displayName || updates.fullName || user.displayName || user.email).charAt(0).toUpperCase()
     };
-    saveState(true, optimistic);
 
     try {
       const response = await fetch('/api/profile', {
         method: 'PATCH',
+        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: user.email,
@@ -251,28 +251,78 @@ export function AuthProvider({ children }) {
         })
       });
       const data = await response.json();
-      if (response.ok && data?.user) {
-        saveState(true, data.user);
-        return { success: true, user: data.user };
+      if (!response.ok || !data?.user) {
+        return { success: false, error: data?.error || 'Failed to save profile to server.' };
       }
-      return { success: true, user: optimistic };
-    } catch (_) {
-      return { success: true, user: optimistic };
+
+      saveState(true, data.user);
+      try {
+        localStorage.setItem(`pi_profile_${user.email.toLowerCase()}`, JSON.stringify({
+          displayName: data.user.displayName || data.user.fullName,
+          fullName: data.user.fullName || data.user.displayName,
+          bio: data.user.bio || '',
+          avatar: data.user.avatar || ''
+        }));
+        // Trigger article list refresh across all open tabs so updated bylines show immediately
+        window.dispatchEvent(new CustomEvent('pisa_articles_updated', { detail: { profileUpdated: true } }));
+        if ('BroadcastChannel' in window) {
+          const bc = new BroadcastChannel('pisa_articles_channel');
+          bc.postMessage({ profileUpdated: true });
+          bc.close();
+        }
+      } catch (_) {}
+
+      return { success: true, user: data.user };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Network error updating profile.' };
     }
   };
 
   const refreshUserProfile = async () => {
     if (!user?.email) return null;
     try {
-      const res = await fetch(`/api/profile?email=${encodeURIComponent(user.email)}`);
+      const res = await fetch(`/api/profile?email=${encodeURIComponent(user.email)}`, { cache: 'no-store' });
       const data = await res.json();
       if (res.ok && data?.user) {
         saveState(true, data.user);
+        try {
+          localStorage.setItem(`pi_profile_${user.email.toLowerCase()}`, JSON.stringify({
+            displayName: data.user.displayName || data.user.fullName,
+            fullName: data.user.fullName || data.user.displayName,
+            bio: data.user.bio || '',
+            avatar: data.user.avatar || ''
+          }));
+        } catch (_) {}
         return data.user;
       }
     } catch (_) {}
     return user;
   };
+
+  // Automatically hydrate latest persisted profile from server on app load / login
+  useEffect(() => {
+    if (!isLoggedIn || !user?.email) return;
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch(`/api/profile?email=${encodeURIComponent(user.email)}`, { cache: 'no-store' });
+        const data = await res.json();
+        if (active && res.ok && data?.user) {
+          const changed =
+            data.user.displayName !== user.displayName ||
+            data.user.fullName !== user.fullName ||
+            data.user.bio !== user.bio ||
+            (data.user.avatar || '') !== (user.avatar || '') ||
+            data.user.role !== user.role;
+          if (changed) {
+            saveState(true, data.user);
+          }
+        }
+      } catch (_) {}
+    })();
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoggedIn, user?.email]);
 
   const openAuthModal = (mode = 'signin') => {
     if (isLoggedIn && mode !== 'create' && mode !== 'signin' && mode !== 'verify') {

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { getContent, saveContent } from '@/lib/contentStore';
 import { INITIAL_SOCIAL_LINKS } from '@/lib/data/socials';
-import { SPECIALIZED_HUBS } from '@/lib/data/categories';
+import { CATEGORIES, SPECIALIZED_HUBS } from '@/lib/data/categories';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -68,7 +68,7 @@ const DUMMY_PROFILE_IDS = new Set(['team-02', 'team-03', 'team-04']);
 const DEFAULT_EDITORIAL_TEAM = [
   {
     id: 'team-01',
-    name: 'Lady Dakore Ekpendu',
+    name: 'Dakore Ekpendu',
     role: 'Executive Director & Editor-in-Chief',
     bureau: 'Abuja Headquarters (West Africa)',
     clearance: 'Super Admin / Top Secret',
@@ -114,18 +114,25 @@ export async function GET(request) {
       return NextResponse.json({ success: true, editorialTeam }, { headers: NO_CACHE_HEADERS });
     }
 
+    if (section === 'categories') {
+      const categories = await getContent('custom_categories', CATEGORIES);
+      return NextResponse.json({ success: true, categories: Array.isArray(categories) ? categories : CATEGORIES }, { headers: NO_CACHE_HEADERS });
+    }
+
     // Default: return all configuration
-    const [headerSettings, rawFooterSettings, rawSocialLinks, specializedDivisions, rawEditorialTeam] = await Promise.all([
+    const [headerSettings, rawFooterSettings, rawSocialLinks, specializedDivisions, rawEditorialTeam, rawCategories] = await Promise.all([
       getContent('header_settings', DEFAULT_HEADER),
       getContent('footer_settings', DEFAULT_FOOTER),
       getContent('social_links', INITIAL_SOCIAL_LINKS),
       getContent('specialized_divisions', DEFAULT_DIVISIONS),
-      getContent('editorial_team', DEFAULT_EDITORIAL_TEAM)
+      getContent('editorial_team', DEFAULT_EDITORIAL_TEAM),
+      getContent('custom_categories', CATEGORIES)
     ]);
 
     const footerSettings = normalizeFooterSettings(rawFooterSettings);
     const socialLinks = ensureTikTokLink(rawSocialLinks);
     const editorialTeam = stripDummyEditorialProfiles(rawEditorialTeam);
+    const categories = Array.isArray(rawCategories) && rawCategories.length > 0 ? rawCategories : CATEGORIES;
 
     return NextResponse.json({
       success: true,
@@ -133,7 +140,8 @@ export async function GET(request) {
       footerSettings,
       socialLinks,
       specializedDivisions,
-      editorialTeam
+      editorialTeam,
+      categories
     }, { headers: NO_CACHE_HEADERS });
   } catch (error) {
     return NextResponse.json({ success: false, error: error.message }, {
@@ -204,6 +212,17 @@ export async function POST(request) {
         revalidatePath('/');
       } catch (_) {}
       return NextResponse.json({ success: true, message: 'Editorial board and fellows saved successfully.' }, { headers: NO_CACHE_HEADERS });
+    }
+
+    if (action === 'save_categories') {
+      await saveContent('custom_categories', Array.isArray(data) ? data : CATEGORIES, { name: 'News Verticals & Categories' });
+      try {
+        revalidatePath('/', 'layout');
+        revalidatePath('/');
+        revalidatePath('/coverage');
+        revalidatePath('/coverage/[category]', 'page');
+      } catch (_) {}
+      return NextResponse.json({ success: true, message: 'Categories saved successfully.' }, { headers: NO_CACHE_HEADERS });
     }
 
     if (action === 'purge_dummy_profiles') {

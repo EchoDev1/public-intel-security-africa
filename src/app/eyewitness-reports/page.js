@@ -36,36 +36,39 @@ export default function EyewitnessReportsPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
-    const code = `PISA-EYE-${Math.floor(1000 + Math.random() * 9000)}`;
+    let code = `PISA-EYE-${Math.floor(1000 + Math.random() * 9000)}`;
 
     try {
-      if (isSupabaseConfigured()) {
-        await supabase.from('eyewitness_reports').insert([
-          {
-            tracking_code: code,
-            title: formData.title,
-            location_description: formData.locationDetails,
-            region: formData.region,
-            category_slug: formData.category,
-            narrative: formData.narrative,
-            source_alias: formData.sourceAlias || 'Anonymous Whistleblower',
-            risk_level: formData.riskLevel,
-            verification_status: 'Under Review'
-          }
-        ]);
+      const res = await fetch('/api/eyewitness', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData)
+      });
+      const data = await res.json();
+      if (res.ok && data?.trackingCode) {
+        code = data.trackingCode;
       }
     } catch (err) {
-      console.warn('Supabase fallback active:', err);
+      console.warn('Eyewitness API fallback active:', err);
     } finally {
       setIsSubmitting(false);
       setSubmittedCode(code);
     }
   };
 
-  const handleLookup = (e) => {
+  const handleLookup = async (e) => {
     e.preventDefault();
     setLookupError('');
     const codeClean = lookupCode.trim().toUpperCase();
+    try {
+      const res = await fetch(`/api/eyewitness?trackingCode=${encodeURIComponent(codeClean)}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (res.ok && data?.report) {
+        setLookupResult(data.report);
+        return;
+      }
+    } catch (_) {}
+
     const found = INITIAL_EYEWITNESS_REPORTS.find(
       (r) => r.trackingCode.toUpperCase() === codeClean
     );

@@ -205,6 +205,29 @@ export async function saveArticlesMeta(meta) {
   return memoryMeta;
 }
 
+function normalizeNameKey(name) {
+  return String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function getProfileAliases(emailKey, profile) {
+  const aliases = new Set();
+  if (profile?.fullName) aliases.add(normalizeNameKey(profile.fullName));
+  if (profile?.displayName) aliases.add(normalizeNameKey(profile.displayName));
+  if (Array.isArray(profile?.previousNames)) {
+    profile.previousNames.forEach((n) => {
+      const norm = normalizeNameKey(n);
+      if (norm) aliases.add(norm);
+    });
+  }
+  if (emailKey === 'ekpendudakore@gmail.com') {
+    aliases.add('lady dakore ekpendu');
+    aliases.add('lady dakore');
+    aliases.add('dakore ekpendu');
+    aliases.add('dakore');
+  }
+  return aliases;
+}
+
 async function enrichArticles(articles) {
   if (!Array.isArray(articles) || articles.length === 0) return articles;
   let extras = {};
@@ -218,11 +241,29 @@ async function enrichArticles(articles) {
     ]);
   } catch (_) {}
 
-  const adminProfile = profiles?.['ekpendudakore@gmail.com'] || null;
+  const safeProfiles = profiles && typeof profiles === 'object' ? profiles : {};
+  const adminProfile = safeProfiles['ekpendudakore@gmail.com'] || null;
   const teamList = Array.isArray(editorialTeam) ? editorialTeam : [];
   const editorialAdmin = teamList.find(
     (m) => m?.id === 'team-01' || (m?.email || '').toLowerCase() === 'ekpendudakore@gmail.com'
   ) || null;
+
+  // Build reverse lookup from any current or previous profile name -> { emailKey, profile }
+  const profileByAlias = new Map();
+  Object.entries(safeProfiles).forEach(([em, prof]) => {
+    if (!prof || prof.deleted) return;
+    const cleanEm = em.trim().toLowerCase();
+    getProfileAliases(cleanEm, prof).forEach((alias) => {
+      if (alias && !profileByAlias.has(alias)) {
+        profileByAlias.set(alias, { emailKey: cleanEm, profile: prof });
+      }
+    });
+  });
+
+  const adminAliases = getProfileAliases('ekpendudakore@gmail.com', adminProfile);
+  if (editorialAdmin?.name) {
+    adminAliases.add(normalizeNameKey(editorialAdmin.name));
+  }
 
   return articles.map((art) => {
     const ext = extras?.[art.slug] || extras?.[art.id] || null;
@@ -244,24 +285,45 @@ async function enrichArticles(articles) {
             avatar: art.author?.avatar || ext.author?.avatar || ''
           }
         }
-      : art;
+      : { ...art, author: { ...(art.author || {}) } };
 
     const emailKey = (merged.authorEmail || merged.author?.email || '').trim().toLowerCase();
     const rawAuthorName = (merged.author?.name || '').trim();
-    const isExplicitExternalAuthor = Boolean(rawAuthorName) && !rawAuthorName.toLowerCase().includes('dakore');
-    const isDakoreAuthor =
-      !isExplicitExternalAuthor &&
-      (emailKey === 'ekpendudakore@gmail.com' || rawAuthorName.toLowerCase().includes('dakore'));
-    const profileByEmail = emailKey && !isExplicitExternalAuthor ? profiles?.[emailKey] : null;
-    const matchedProfile = profileByEmail || (isDakoreAuthor ? adminProfile : null);
+    const normAuthorName = normalizeNameKey(rawAuthorName);
 
-    const matchedTeamMember = isExplicitExternalAuthor
-      ? teamList.find(
+    // Determine whether this article's byline belongs to Super Admin, a registered journalist/user, or a custom guest author
+    const isAdminByName = Boolean(normAuthorName) && (adminAliases.has(normAuthorName) || normAuthorName.includes('dakore'));
+    const isAdminGuestByline =
+      emailKey === 'ekpendudakore@gmail.com' && Boolean(normAuthorName) && !isAdminByName;
+
+    let matchedEmailKey = '';
+    let matchedProfile = null;
+
+    if (emailKey === 'ekpendudakore@gmail.com' && !isAdminGuestByline) {
+      matchedEmailKey = 'ekpendudakore@gmail.com';
+      matchedProfile = adminProfile;
+    } else if (emailKey && emailKey !== 'ekpendudakore@gmail.com' && safeProfiles[emailKey] && !safeProfiles[emailKey].deleted) {
+      matchedEmailKey = emailKey;
+      matchedProfile = safeProfiles[emailKey];
+    } else if (normAuthorName && profileByAlias.has(normAuthorName)) {
+      const hit = profileByAlias.get(normAuthorName);
+      matchedEmailKey = hit.emailKey;
+      matchedProfile = hit.profile;
+    } else if (isAdminByName) {
+      matchedEmailKey = 'ekpendudakore@gmail.com';
+      matchedProfile = adminProfile;
+    }
+
+    const isDakoreAuthor = matchedEmailKey === 'ekpendudakore@gmail.com' || isAdminByName;
+
+    const matchedTeamMember = isDakoreAuthor
+      ? editorialAdmin
+      : teamList.find(
           (m) =>
-            (emailKey && (m?.email || '').toLowerCase() === emailKey) ||
-            (rawAuthorName && (m?.name || '').trim().toLowerCase() === rawAuthorName.toLowerCase())
-        )
-      : (isDakoreAuthor ? editorialAdmin : null);
+            (matchedEmailKey && (m?.email || '').toLowerCase() === matchedEmailKey) ||
+            (emailKey && !isAdminGuestByline && (m?.email || '').toLowerCase() === emailKey) ||
+            (normAuthorName && normalizeNameKey(m?.name) === normAuthorName)
+        ) || null;
 
     const rawResolvedAvatar =
       matchedProfile?.avatar ||
@@ -270,20 +332,183 @@ async function enrichArticles(articles) {
       '';
     const resolvedProfileAvatar = isDummyAvatarUrl(rawResolvedAvatar) ? '' : rawResolvedAvatar.trim();
     const currentAvatar = isDummyAvatarUrl(merged.author?.avatar) ? '' : merged.author.avatar.trim();
-    const finalAvatar = isDakoreAuthor
+    const finalAvatar = matchedProfile
       ? (resolvedProfileAvatar || currentAvatar)
       : (currentAvatar || resolvedProfileAvatar);
 
+    // Always reflect the user's latest profile name whenever the article belongs to that profile
+    const latestProfileName = (
+      matchedProfile?.fullName ||
+      matchedProfile?.displayName ||
+      (isDakoreAuthor ? (editorialAdmin?.name || 'Dakore Ekpendu') : '')
+    ).trim();
+
+    const finalAuthorName = latestProfileName || rawAuthorName || 'Public Intel Bureau';
+    const finalAuthorRole =
+      (matchedProfile?.bio && matchedProfile.bio.trim() && matchedProfile.bio.trim() !== 'Reader Member')
+        ? matchedProfile.bio.trim()
+        : (merged.author?.role || matchedTeamMember?.role || 'Intelligence Correspondent');
+
     merged.author = {
       ...(merged.author || {}),
+      name: finalAuthorName,
+      role: finalAuthorRole,
       avatar: finalAvatar,
-      ...(!rawAuthorName && (matchedProfile?.fullName || matchedProfile?.displayName)
-        ? { name: matchedProfile.fullName || matchedProfile.displayName }
-        : {})
+      ...(matchedEmailKey ? { email: matchedEmailKey } : {})
     };
 
     return merged;
   });
+}
+
+/**
+ * Propagate an updated user/journalist/admin profile across all stored articles
+ * (in-memory cache, local .data/custom_articles.json, article_extras, and Supabase articles table).
+ */
+export async function syncAuthorProfileAcrossArticles({
+  email,
+  oldNames = [],
+  newName,
+  newRole,
+  newAvatar
+}) {
+  ensureStorage();
+  const cleanEmail = (email || '').trim().toLowerCase();
+  const targetName = String(newName || '').trim();
+  const targetRole = String(newRole || '').trim();
+  const targetAvatar = typeof newAvatar === 'string' ? newAvatar.trim() : undefined;
+  if (!cleanEmail || !targetName) return { updatedCount: 0 };
+
+  const isAdmin = cleanEmail === 'ekpendudakore@gmail.com';
+  const aliasSet = new Set(
+    [
+      ...oldNames,
+      targetName,
+      ...(isAdmin ? ['Lady Dakore Ekpendu', 'Lady Dakore', 'Dakore Ekpendu'] : [])
+    ]
+      .map(normalizeNameKey)
+      .filter(Boolean)
+  );
+
+  const matchesAuthor = (art) => {
+    if (!art) return false;
+    const artEmail = (art.authorEmail || art.author?.email || '').trim().toLowerCase();
+    const artName = normalizeNameKey(art.author?.name || art.author_name || '');
+    if (isAdmin) {
+      if (artName && (aliasSet.has(artName) || artName.includes('dakore'))) return true;
+      if (artEmail === cleanEmail && !artName) return true;
+      return false;
+    }
+    if (artEmail === cleanEmail) return true;
+    if (artName && aliasSet.has(artName)) return true;
+    return false;
+  };
+
+  const applyToArticle = (art) => ({
+    ...art,
+    authorEmail: art.authorEmail || cleanEmail,
+    author: {
+      ...(art.author || {}),
+      name: targetName,
+      ...(targetRole && targetRole !== 'Reader Member' ? { role: targetRole } : {}),
+      ...(targetAvatar ? { avatar: targetAvatar } : {}),
+      email: art.author?.email || cleanEmail
+    }
+  });
+
+  const updatedSlugs = new Set();
+
+  // 1. Update in-memory articles
+  memoryRealArticles = memoryRealArticles.map((art) => {
+    if (!matchesAuthor(art)) return art;
+    if (art.slug) updatedSlugs.add(art.slug);
+    return applyToArticle(art);
+  });
+
+  // 2. Update local .data/custom_articles.json
+  try {
+    if (fs && ARTICLES_FILE && fs.existsSync(ARTICLES_FILE)) {
+      const list = JSON.parse(fs.readFileSync(ARTICLES_FILE, 'utf-8'));
+      if (Array.isArray(list)) {
+        let changed = false;
+        const nextList = list.map((art) => {
+          if (!matchesAuthor(art)) return art;
+          changed = true;
+          if (art.slug) updatedSlugs.add(art.slug);
+          return applyToArticle(art);
+        });
+        if (changed) {
+          fs.writeFileSync(ARTICLES_FILE, JSON.stringify(nextList, null, 2));
+        }
+      }
+    }
+  } catch (_) {}
+
+  // 3. Update article_extras in contentStore (local + Supabase)
+  try {
+    const extras = await getContent('article_extras', {});
+    if (extras && typeof extras === 'object') {
+      let changed = false;
+      const nextExtras = { ...extras };
+      for (const [slugKey, ext] of Object.entries(nextExtras)) {
+        if (!ext || typeof ext !== 'object') continue;
+        if (matchesAuthor(ext)) {
+          changed = true;
+          updatedSlugs.add(slugKey);
+          nextExtras[slugKey] = {
+            ...ext,
+            authorEmail: ext.authorEmail || cleanEmail,
+            author: {
+              ...(ext.author || {}),
+              name: targetName,
+              ...(targetRole && targetRole !== 'Reader Member' ? { role: targetRole } : {}),
+              ...(targetAvatar ? { avatar: targetAvatar } : {}),
+              email: ext.author?.email || cleanEmail
+            }
+          };
+        }
+      }
+      if (changed) {
+        await saveContent('article_extras', nextExtras, { name: 'Article Media & Author Extras' });
+      }
+    }
+  } catch (_) {}
+
+  // 4. Update Supabase articles table directly
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = createServerSupabaseClient();
+      const { data: rows } = await withTimeout(
+        supabase.from('articles').select('id, slug, author_name, author_role, author_avatar'),
+        8000
+      );
+      if (Array.isArray(rows)) {
+        const slugsToUpdate = new Set(updatedSlugs);
+        rows.forEach((row) => {
+          const rowName = normalizeNameKey(row.author_name);
+          if (
+            slugsToUpdate.has(row.slug) ||
+            (rowName && (aliasSet.has(rowName) || (isAdmin && rowName.includes('dakore'))))
+          ) {
+            slugsToUpdate.add(row.slug);
+          }
+        });
+
+        for (const slug of slugsToUpdate) {
+          const updatePayload = {
+            author_name: targetName,
+            ...(targetRole && targetRole !== 'Reader Member' ? { author_role: targetRole } : {}),
+            ...(targetAvatar ? { author_avatar: targetAvatar } : {})
+          };
+          await supabase.from('articles').update(updatePayload).eq('slug', slug);
+        }
+      }
+    } catch (err) {
+      console.warn('Supabase author profile propagation warning:', err?.message || err);
+    }
+  }
+
+  return { updatedCount: updatedSlugs.size };
 }
 
 /**

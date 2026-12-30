@@ -85,18 +85,9 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!user?.email) return;
     const rafId = requestAnimationFrame(() => {
-      let bio = user.bio || 'No bio added yet.';
-      let displayName = user.displayName || user.fullName || 'Reader Member';
-      let avatar = user.avatar || '';
-      try {
-        const storedProfile = localStorage.getItem(`pi_profile_${user.email.toLowerCase()}`);
-        if (storedProfile) {
-          const parsed = JSON.parse(storedProfile);
-          bio = parsed.bio || bio;
-          displayName = parsed.displayName || displayName;
-          avatar = avatar || parsed.avatar || '';
-        }
-      } catch (_) {}
+      const displayName = user.displayName || user.fullName || 'Reader Member';
+      const bio = user.bio || 'No bio added yet.';
+      const avatar = user.avatar || '';
 
       setProfile({
         displayName,
@@ -106,6 +97,15 @@ export default function DashboardPage() {
         bio,
         avatar
       });
+
+      try {
+        localStorage.setItem(`pi_profile_${user.email.toLowerCase()}`, JSON.stringify({
+          displayName,
+          fullName: user.fullName || displayName,
+          bio,
+          avatar
+        }));
+      } catch (_) {}
     });
     return () => cancelAnimationFrame(rafId);
   }, [user]);
@@ -240,19 +240,23 @@ export default function DashboardPage() {
 
   const handleSaveDetails = async (e) => {
     e.preventDefault();
-    setIsEditing(false);
-    if (user?.email) {
-      try {
-        localStorage.setItem(`pi_profile_${user.email.toLowerCase()}`, JSON.stringify(profile));
-      } catch (_) {}
-      await updateUserProfile?.({
-        displayName: profile.displayName,
-        fullName: profile.displayName,
-        bio: profile.bio,
-        avatar: profile.avatar || ''
-      });
-      setStatusMessage('Profile updated successfully.');
-      setTimeout(() => setStatusMessage(''), 3500);
+    if (!user?.email) return;
+    const res = await updateUserProfile?.({
+      displayName: profile.displayName,
+      fullName: profile.displayName,
+      bio: profile.bio,
+      avatar: profile.avatar || ''
+    });
+    if (res?.success) {
+      setIsEditing(false);
+      if (user?.role === 'journalist') {
+        fetchMyArticles();
+      }
+      setStatusMessage('Profile updated and synced across all sections.');
+      setTimeout(() => setStatusMessage(''), 4000);
+    } else {
+      setStatusMessage(res?.error || 'Failed to save profile. Please try again.');
+      setTimeout(() => setStatusMessage(''), 4500);
     }
   };
 
@@ -293,7 +297,7 @@ export default function DashboardPage() {
       isEdit,
       author: {
         name: profile.displayName || user.fullName || user.email,
-        role: 'Verified Journalist',
+        role: (profile.bio && profile.bio !== 'No bio added yet.' && profile.bio !== 'Reader Member') ? profile.bio : 'Verified Journalist',
         avatar: (journalistForm.authorAvatar || '').trim() || profile.avatar || user.avatar || '',
         email: user.email.toLowerCase()
       },
@@ -332,6 +336,16 @@ export default function DashboardPage() {
         type: 'success',
         text: isEdit ? 'Your news article was updated successfully.' : 'Verified news published live!'
       });
+      try {
+        window.dispatchEvent(new CustomEvent('pisa_articles_updated', {
+          detail: { articles: data.articles }
+        }));
+        if ('BroadcastChannel' in window) {
+          const bc = new BroadcastChannel('pisa_articles_channel');
+          bc.postMessage({ articles: data.articles });
+          bc.close();
+        }
+      } catch (_) {}
       setEditingJournalistArticle(null);
       setJournalistForm({
         title: '',

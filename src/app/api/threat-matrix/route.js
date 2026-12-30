@@ -5,6 +5,7 @@ import {
   saveThreatMatrixData, 
   syncThreatMatrixWithLiveSources 
 } from '@/lib/threatMatrix/manager';
+import { getUserByEmail } from '@/lib/auth/store';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -79,13 +80,15 @@ export async function POST(request) {
     if (action === 'save_all') {
       const { sectors, continentalThreatLevel, isAutoSyncEnabled, breakingAlerts } = body;
       const current = await getThreatMatrixData();
+      const adminProfile = await getUserByEmail('ekpendudakore@gmail.com').catch(() => null);
+      const adminName = adminProfile?.fullName || adminProfile?.displayName || 'Dakore Ekpendu';
       const updated = await saveThreatMatrixData({
         ...current,
         sectors: sectors || current.sectors,
         continentalThreatLevel: continentalThreatLevel || current.continentalThreatLevel,
         breakingAlerts: breakingAlerts || current.breakingAlerts,
         isAutoSyncEnabled: typeof isAutoSyncEnabled === 'boolean' ? isAutoSyncEnabled : current.isAutoSyncEnabled,
-        lastSyncSource: 'Lady Dakore Ekpendu (Executive Directive)',
+        lastSyncSource: `${adminName} (Executive Directive)`,
         lastSyncTimestamp: new Date().toISOString()
       });
       triggerRevalidation();

@@ -25,7 +25,7 @@ export const metadata = {
 const DEFAULT_EDITORIAL_TEAM = [
   {
     id: 'team-01',
-    name: 'Lady Dakore Ekpendu',
+    name: 'Dakore Ekpendu',
     role: 'Executive Director & Editor-in-Chief',
     bureau: 'Abuja Headquarters (West Africa)',
     clearance: 'Super Admin / Top Secret',

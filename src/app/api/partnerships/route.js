@@ -60,7 +60,7 @@ const DEFAULT_BUREAUS = [
     phone: '09090001515',
     email: 'Info@publicintelsecurity.africa',
     isHeadquarters: true,
-    officerInCharge: 'Lady Dakore Ekpendu'
+    officerInCharge: 'Dakore Ekpendu'
   },
   {
     id: 'bur-02',

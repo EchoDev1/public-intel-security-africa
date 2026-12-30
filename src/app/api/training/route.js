@@ -51,7 +51,7 @@ const DEFAULT_ENLISTERS = [
     dateApplied: '2026-10-05',
     paymentStatus: 'Free Defense Fellowship Granted',
     approvalStatus: 'Approved & Accredited',
-    approvalNotes: 'Fellowship approved by Lady Dakore Ekpendu.'
+    approvalNotes: 'Fellowship approved by Dakore Ekpendu.'
   }
 ];
 

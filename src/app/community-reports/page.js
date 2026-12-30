@@ -1,40 +1,63 @@
 import React from 'react';
 import Link from 'next/link';
 import { Users, MapPin, ArrowRight } from 'lucide-react';
+import { getContent } from '@/lib/contentStore';
 
-export default function CommunityReportsPage() {
-  const communityStories = [
-    {
-      id: 'comm-01',
-      title: 'Local Vigilante & Hunter Guilds Forge Unified Border Watch along Lake Chad Riparian Towns',
-      location: 'Borno / Diffa Border Sector',
-      date: 'September 26, 2026',
-      readTime: '4 min read',
-      author: 'Mallam Ibrahim Kolo (Community Liaison)',
-      coverImage: 'https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=800&q=80',
-      summary: 'How traditional hunter associations and civilian joint taskforces established solar-powered communication relays to protect farming settlements from nocturnal cattle rustling syndicates.'
-    },
-    {
-      id: 'comm-02',
-      title: 'Market Women Peace Committees Mediate Market Access in Disputed North-Central Pastoral Zones',
-      location: 'Benue Valley Riparian Corridor',
-      date: 'September 24, 2026',
-      readTime: '5 min read',
-      author: 'Grace Terhemba (Peacebuilding Lead)',
-      coverImage: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=800&q=80',
-      summary: 'An inspiring grassroots initiative where female grain traders established shared market arbitration councils, successfully reopening 12 rural weekly trade markets.'
-    },
-    {
-      id: 'comm-03',
-      title: 'Youth-Led Drone Mapping Prevents Illegal Riverbed Sand Mining in Coastal Estuaries',
-      location: 'Badagry Littoral Creek',
-      date: 'September 21, 2026',
-      readTime: '4 min read',
-      author: 'Tobi Adeleke (Eco-Security Youth)',
-      coverImage: 'https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=800&q=80',
-      summary: 'Young technical apprentices deploy open-source aerial surveying to document shoreline erosion and unauthorized commercial dredging, safeguarding coastal fishing villages.'
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+const DEFAULT_COMMUNITY_STORIES = [
+  {
+    id: 'comm-01',
+    title: 'Local Vigilante & Hunter Guilds Forge Unified Border Watch along Lake Chad Riparian Towns',
+    location: 'Borno / Diffa Border Sector',
+    date: 'September 26, 2026',
+    readTime: '4 min read',
+    author: 'Mallam Ibrahim Kolo (Community Liaison)',
+    coverImage: 'https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=800&q=80',
+    summary: 'How traditional hunter associations and civilian joint taskforces established solar-powered communication relays to protect farming settlements from nocturnal cattle rustling syndicates.',
+    verificationStatus: 'Verified & Approved'
+  },
+  {
+    id: 'comm-02',
+    title: 'Market Women Peace Committees Mediate Market Access in Disputed North-Central Pastoral Zones',
+    location: 'Benue Valley Riparian Corridor',
+    date: 'September 24, 2026',
+    readTime: '5 min read',
+    author: 'Grace Terhemba (Peacebuilding Lead)',
+    coverImage: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=800&q=80',
+    summary: 'An inspiring grassroots initiative where female grain traders established shared market arbitration councils, successfully reopening 12 rural weekly trade markets.',
+    verificationStatus: 'Verified & Approved'
+  },
+  {
+    id: 'comm-03',
+    title: 'Youth-Led Drone Mapping Prevents Illegal Riverbed Sand Mining in Coastal Estuaries',
+    location: 'Badagry Littoral Creek',
+    date: 'September 21, 2026',
+    readTime: '4 min read',
+    author: 'Tobi Adeleke (Eco-Security Youth)',
+    coverImage: 'https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=800&q=80',
+    summary: 'Young technical apprentices deploy open-source aerial surveying to document shoreline erosion and unauthorized commercial dredging, safeguarding coastal fishing villages.',
+    verificationStatus: 'Verified & Approved'
+  }
+];
+
+export default async function CommunityReportsPage() {
+  let savedReports = DEFAULT_COMMUNITY_STORIES;
+  try {
+    const raw = await getContent('community_reports', DEFAULT_COMMUNITY_STORIES);
+    if (Array.isArray(raw)) {
+      savedReports = raw
+        .filter((r) => !r.verificationStatus || r.verificationStatus === 'Verified & Approved')
+        .map((r) => ({
+          ...r,
+          author: r.author || r.authorAlias || 'Community Liaison',
+          summary: r.summary || r.details || '',
+          readTime: r.readTime || '4 min read'
+        }));
     }
-  ];
+  } catch (_) {}
+  const communityStories = savedReports;
 
   return (
     <div className="py-12 px-4 max-w-7xl mx-auto space-y-12 bg-white">

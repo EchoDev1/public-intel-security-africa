@@ -255,11 +255,11 @@ export async function getUserByEmail(email) {
   const overrides = await getUserProfileOverrides();
   const override = overrides[cleanEmail] || null;
 
-  // Lady Dakore Super Admin predefined profile (merged with any saved profile edits)
+  // Super Admin predefined profile (merged with any saved profile edits)
   if (cleanEmail === 'ekpendudakore@gmail.com') {
     const baseAdmin = {
-      displayName: 'Lady Dakore',
-      fullName: 'Lady Dakore Ekpendu',
+      displayName: 'Dakore Ekpendu',
+      fullName: 'Dakore Ekpendu',
       email: 'Ekpendudakore@gmail.com',
       role: 'admin',
       isVerified: true,
@@ -475,15 +475,33 @@ export async function updateUserProfile(email, updates = {}) {
     } catch (_) {}
   }
 
-  // Persist overrides in cloud-backed user_profiles store
+  // Persist overrides in cloud-backed user_profiles store (and track previous names for propagation)
   const overrides = await getUserProfileOverrides();
+  const prevOverride = overrides[cleanEmail] || {};
+  const previousNamesSet = new Set(
+    Array.isArray(prevOverride.previousNames) ? prevOverride.previousNames : []
+  );
+  if (existing.fullName && existing.fullName !== nextProfile.fullName) {
+    previousNamesSet.add(existing.fullName);
+  }
+  if (existing.displayName && existing.displayName !== nextProfile.displayName) {
+    previousNamesSet.add(existing.displayName);
+  }
+  if (cleanEmail === 'ekpendudakore@gmail.com') {
+    previousNamesSet.add('Lady Dakore Ekpendu');
+    previousNamesSet.add('Lady Dakore');
+  }
+  previousNamesSet.delete(nextProfile.fullName);
+  previousNamesSet.delete(nextProfile.displayName);
+
   overrides[cleanEmail] = {
-    ...(overrides[cleanEmail] || {}),
+    ...prevOverride,
     displayName: nextProfile.displayName,
     fullName: nextProfile.fullName,
     bio: nextProfile.bio,
     avatar: nextProfile.avatar || '',
     role: nextProfile.role,
+    previousNames: Array.from(previousNamesSet).filter(Boolean),
     updatedAt: new Date().toISOString()
   };
   await saveContent('user_profiles', overrides, { name: 'User & Admin Profile Overrides' });
